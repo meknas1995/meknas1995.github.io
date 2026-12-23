@@ -7,7 +7,7 @@ import { useAuth } from '../../store/auth'
 import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
 import { useUi } from '../../store/ui'
-import { Logo, LogoMark } from '../common/Logo'
+import { Logo } from '../common/Logo'
 import { FullPlayer, PlayerBar, QueueDrawer } from '../player/Player'
 import { AuthModal } from '../modals/AuthModal'
 import { CreatePlaylistModal, PlaylistPicker, Toasts } from '../modals/Modals'
@@ -76,11 +76,8 @@ export function Layout() {
     <div className="flex h-dvh flex-col bg-ink text-cream">
       <div className="flex min-h-0 flex-1">
         {/* Desktop / tablet sidebar */}
-        <aside className="hidden w-[76px] flex-none flex-col border-r border-line bg-ink px-3 py-6 md:flex lg:w-[264px] lg:px-5">
-          <div className="hidden lg:block"><Logo /></div>
-          <div className="grid place-items-center lg:hidden">
-            <Link to="/" aria-label="VIBEIFY home"><LogoMark /></Link>
-          </div>
+        <aside className="hidden w-[212px] flex-none flex-col border-r border-line bg-ink px-4 py-6 md:flex lg:w-[264px] lg:px-5">
+          <Logo />
 
           <nav className="mt-10 space-y-1" aria-label="Main">
             {NAV.map(({ to, label, icon: Icon, end }) => (
@@ -88,6 +85,8 @@ export function Layout() {
                 key={to}
                 to={to}
                 end={end}
+                title={label}
+                aria-label={label}
                 className={({ isActive }) =>
                   `flex min-h-[48px] items-center gap-3.5 rounded-xl px-3.5 text-[14px] font-semibold transition ${
                     isActive
@@ -97,7 +96,7 @@ export function Layout() {
                 }
               >
                 <Icon size={20} className="flex-none" />
-                <span className="hidden truncate lg:block">{label}</span>
+                <span className="truncate">{label}</span>
               </NavLink>
             ))}
           </nav>
@@ -196,13 +195,6 @@ export function Layout() {
               <Search size={15} />
               Search songs, artists…
               <kbd className="rounded-md border border-line bg-ink px-1.5 py-0.5 text-[10px] font-semibold">Ctrl K</kbd>
-            </button>
-            <button
-              className="icon-btn h-11 w-11 sm:hidden"
-              onClick={() => navigate('/search')}
-              aria-label="Search"
-            >
-              <Search size={20} />
             </button>
             <button
               className="grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-panel text-fog transition hover:border-cobalt-bright hover:text-cream lg:hidden"
