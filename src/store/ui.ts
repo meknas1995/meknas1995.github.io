@@ -1,0 +1,31 @@
+import { create } from 'zustand'
+import type { Track } from '../types'
+import { uid } from '../utils/format'
+
+export interface Toast { id: string; message: string }
+
+interface UiState {
+  toasts: Toast[]
+  toast: (message: string) => void
+  dismiss: (id: string) => void
+  playlistPickerTrack: Track | null
+  openPlaylistPicker: (t: Track) => void
+  closePlaylistPicker: () => void
+  createPlaylistOpen: boolean
+  setCreatePlaylistOpen: (open: boolean) => void
+}
+
+export const useUi = create<UiState>((set) => ({
+  toasts: [],
+  toast: (message) => {
+    const id = uid()
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, message }] }))
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 2800)
+  },
+  dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  playlistPickerTrack: null,
+  openPlaylistPicker: (t) => set({ playlistPickerTrack: t }),
+  closePlaylistPicker: () => set({ playlistPickerTrack: null }),
+  createPlaylistOpen: false,
+  setCreatePlaylistOpen: (open) => set({ createPlaylistOpen: open }),
+}))
