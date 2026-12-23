@@ -1,0 +1,42 @@
+{
+  "background_color": "#171817",
+  "categories": [
+    "music",
+    "entertainment"
+  ],
+  "description": "Music has a new feeling. A premium music streaming experience.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icons/icon-maskable-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "favicon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "/",
+  "name": "VIBEIFY \u2014 FEEL THE MUSIC.",
+  "orientation": "portrait",
+  "scope": "/",
+  "short_name": "VIBEIFY",
+  "start_url": "/",
+  "theme_color": "#171817"
+}
