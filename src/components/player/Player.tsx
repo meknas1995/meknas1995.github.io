@@ -5,7 +5,6 @@ import {
   SkipForward, Trash2, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { engine } from '../../services/audio/engine'
 import { downloadTrack } from '../../services/download'
 import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
@@ -235,45 +234,6 @@ export function PlayerBar() {
   )
 }
 
-function Visualizer() {
-  const playing = usePlayer((s) => s.playing)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-
-  useEffect(() => {
-    if (!playing) return
-    const analyser = engine.getAnalyser()
-    let raf = 0
-    const draw = () => {
-      const canvas = canvasRef.current
-      if (canvas) {
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          const { width, height } = canvas
-          ctx.clearRect(0, 0, width, height)
-          const bars = 28
-          const data = new Uint8Array(analyser ? analyser.frequencyBinCount : 0)
-          if (analyser) analyser.getByteFrequencyData(data)
-          for (let i = 0; i < bars; i++) {
-            const v = analyser
-              ? data[Math.floor((i / bars) * data.length * 0.7)] / 255
-              : 0.25 + 0.55 * Math.abs(Math.sin(Date.now() / 420 + i * 0.7))
-            const h = Math.max(3, v * height)
-            ctx.fillStyle = i % 5 === 0 ? '#F2F0E9' : '#3454A1'
-            const w = width / bars
-            ctx.beginPath()
-            ctx.roundRect(i * w + 2, height - h, w - 4, h, 3)
-            ctx.fill()
-          }
-        }
-      }
-      raf = requestAnimationFrame(draw)
-    }
-    draw()
-    return () => cancelAnimationFrame(raf)
-  }, [playing])
-
-  return <canvas ref={canvasRef} width={560} height={56} className="h-12 w-full max-w-md" aria-hidden="true" />
-}
 
 export function FullPlayer() {
   const expanded = usePlayer((s) => s.expanded)
@@ -396,7 +356,7 @@ export function FullPlayer() {
               className={`aspect-square flex-none rounded-[28px] object-cover shadow-2xl shadow-black/80 transition-[width,border-radius,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 lyricsOpen
                   ? 'mt-3 w-16 rounded-[16px] md:mx-auto md:mt-6 md:w-[min(400px,100%,38dvh)] md:rounded-[28px]'
-                  : 'mx-auto mt-4 w-[min(420px,86vw,40dvh)] sm:mt-6'
+                  : 'mx-auto mt-4 w-[min(440px,86vw,46dvh)] sm:mt-6'
               }`}
             />
 
@@ -418,17 +378,6 @@ export function FullPlayer() {
               <LikeButton size={23} />
             </div>
 
-            {!lyricsOpen && (
-              <motion.div
-                key="visualizer"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="mt-4 hidden justify-center [@media(min-height:681px)]:flex"
-              >
-                <Visualizer />
-              </motion.div>
-            )}
             </div>
 
             <AnimatePresence initial={false}>
