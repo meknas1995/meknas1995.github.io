@@ -1,13 +1,15 @@
 import {
-  Compass, Heart, Home, Library, ListMusic, Plus, Search, Sparkles,
+  Cloud, Compass, Heart, Home, Library, ListMusic, Plus, Search, Sparkles, User,
 } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../store/auth'
 import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
 import { useUi } from '../../store/ui'
 import { Logo, LogoMark } from '../common/Logo'
 import { FullPlayer, PlayerBar, QueueDrawer } from '../player/Player'
+import { AuthModal } from '../modals/AuthModal'
 import { CreatePlaylistModal, PlaylistPicker, Toasts } from '../modals/Modals'
 
 const NAV = [
@@ -53,6 +55,12 @@ function useKeyboardShortcuts() {
 
 export function Layout() {
   useKeyboardShortcuts()
+  const authUser = useAuth((s) => s.user)
+  const initAuth = useAuth((s) => s.init)
+  const setAuthOpen = useUi((s) => s.setAuthOpen)
+  useEffect(() => {
+    initAuth()
+  }, [initAuth])
   const location = useLocation()
   const playlists = useLibrary((s) => s.playlists)
   const likedCount = useLibrary((s) => s.liked.length)
@@ -143,6 +151,30 @@ export function Layout() {
                 </p>
               )}
             </div>
+            <button
+              onClick={() => setAuthOpen(true)}
+              className="mt-3 flex min-h-[52px] items-center gap-3 rounded-xl border border-line bg-panel px-3 text-left transition hover:border-cobalt-bright"
+              aria-label={authUser ? 'Your account' : 'Log in to sync your library'}
+            >
+              <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-cobalt text-cream">
+                {authUser ? (
+                  <span className="font-display text-[14px] font-bold">
+                    {authUser.displayName.charAt(0).toUpperCase()}
+                  </span>
+                ) : (
+                  <User size={16} />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-semibold text-cream">
+                  {authUser ? authUser.displayName : 'Log in'}
+                </span>
+                <span className="flex items-center gap-1 text-[11px] text-fog">
+                  <Cloud size={11} className="text-cobalt-bright" />
+                  {authUser ? 'Library synced' : 'Sync your library'}
+                </span>
+              </span>
+            </button>
             <p className="px-2 pt-4 text-[10px] font-semibold tracking-[0.28em] text-fog/70">
               MUSIC HAS A NEW FEELING
             </p>
@@ -171,6 +203,19 @@ export function Layout() {
               aria-label="Search"
             >
               <Search size={20} />
+            </button>
+            <button
+              className="grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-panel text-fog transition hover:border-cobalt-bright hover:text-cream lg:hidden"
+              onClick={() => setAuthOpen(true)}
+              aria-label={authUser ? 'Your account' : 'Log in to sync your library'}
+            >
+              {authUser ? (
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-cobalt font-display text-[13px] font-bold text-cream">
+                  {authUser.displayName.charAt(0).toUpperCase()}
+                </span>
+              ) : (
+                <User size={19} />
+              )}
             </button>
           </header>
 
@@ -223,6 +268,7 @@ export function Layout() {
       <QueueDrawer />
       <PlaylistPicker />
       <CreatePlaylistModal />
+      <AuthModal />
       <Toasts />
     </div>
   )
