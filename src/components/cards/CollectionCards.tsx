@@ -1,0 +1,74 @@
+import { Play } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import type { Album, Artist } from '../../types'
+import { usePlayer } from '../../store/player'
+
+export function AlbumCard({ album }: { album: Album }) {
+  const player = usePlayer()
+  return (
+    <article className="group w-[160px] flex-none snap-start md:w-[190px]">
+      <div className="card-art relative aspect-square overflow-hidden rounded-2xl bg-panel">
+        <Link to={`/album/${encodeURIComponent(album.title)}`} aria-label={album.title}>
+          {album.artwork ? (
+            <img src={album.artwork} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]" />
+          ) : (
+            <div className="grid h-full place-items-center font-display text-4xl text-fog">V</div>
+          )}
+        </Link>
+        <button
+          aria-label={`Play ${album.title}`}
+          onClick={() => void player.playQueue(album.tracks)}
+          className="play-fab absolute bottom-3 right-3 grid h-12 w-12 translate-y-2 place-items-center rounded-full bg-cream text-ink opacity-0 shadow-xl shadow-black/60"
+        >
+          <Play size={20} className="ml-0.5 fill-current" />
+        </button>
+      </div>
+      <Link to={`/album/${encodeURIComponent(album.title)}`} className="mt-3 block truncate text-[14px] font-semibold text-cream">
+        {album.title}
+      </Link>
+      <p className="truncate text-[13px] text-fog">{album.artist}</p>
+    </article>
+  )
+}
+
+export function ArtistCard({ artist }: { artist: Artist }) {
+  return (
+    <Link to={`/artist/${encodeURIComponent(artist.name)}`} className="group w-[140px] flex-none snap-start text-center md:w-[160px]">
+      <div className="card-art mx-auto aspect-square overflow-hidden rounded-full bg-panel">
+        {artist.artwork ? (
+          <img src={artist.artwork} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.07]" />
+        ) : (
+          <div className="grid h-full place-items-center font-display text-4xl text-fog">
+            {artist.name.charAt(0)}
+          </div>
+        )}
+      </div>
+      <p className="mt-3 truncate text-[14px] font-semibold text-cream">{artist.name}</p>
+      <p className="text-[12px] uppercase tracking-[0.18em] text-fog">Artist</p>
+    </Link>
+  )
+}
+
+const MOOD_TONES: Record<string, string> = {
+  happy: '#3d4a2a', sad: '#2c3444', romantic: '#4a2e35', energetic: '#54401f',
+  relaxed: '#2a4038', focus: '#2e3a4a', 'late-night': '#26263a', nostalgic: '#4a3a28',
+}
+
+export function MoodCard({ slug, title, blurb }: { slug: string; title: string; blurb: string }) {
+  return (
+    <Link
+      to={`/collection/${slug}`}
+      className="group relative h-[132px] overflow-hidden rounded-2xl border border-line p-5 transition hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/60"
+      style={{ background: `linear-gradient(140deg, ${MOOD_TONES[slug] || '#2c3444'}, #20211f 78%)` }}
+    >
+      <span className="absolute -right-5 -top-8 font-display text-[110px] italic leading-none text-cream/[0.07] transition group-hover:scale-110">
+        {title.charAt(0)}
+      </span>
+      <span className="relative block font-display text-[24px] font-semibold text-cream">{title}</span>
+      <span className="relative mt-1 block text-[13px] text-silver">{blurb}</span>
+      <span className="absolute bottom-4 right-4 grid h-10 w-10 place-items-center rounded-full bg-cream text-ink opacity-0 transition group-hover:opacity-100">
+        <Play size={16} className="ml-0.5 fill-current" />
+      </span>
+    </Link>
+  )
+}

@@ -1,0 +1,204 @@
+import { Heart, ListPlus, MoreHorizontal, Play, Plus, SkipForward } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { Track } from '../../types'
+import { cleanTitle, displayArtist, fmtTime } from '../../utils/format'
+import { useLibrary } from '../../store/library'
+import { usePlayer } from '../../store/player'
+import { useUi } from '../../store/ui'
+import { EqBars } from '../common/ui'
+
+export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  const player = usePlayer()
+  const library = useLibrary()
+  const ui = useUi()
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    const onScroll = () => setOpen(false)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [open])
+
+  const item =
+    'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium text-cream transition hover:bg-white/[0.06] min-h-[44px]'
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        className="icon-btn h-10 w-10"
+        aria-label={`More options for ${track.title}`}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation()
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+          setPos({ x: r.right, y: r.top })
+          setOpen((v) => !v)
+        }}
+      >
+        <MoreHorizontal size={19} />
+      </button>
+      {open && (
+        <div
+          className="fixed z-[95] w-56 -translate-x-full -translate-y-full rounded-2xl border border-line bg-panel2 p-1.5 shadow-2xl shadow-black/70"
+          style={pos ? { left: pos.x, top: pos.y - 6 } : undefined}
+        >
+          <button className={item} onClick={() => { void player.playTrack(track, queue); setOpen(false) }}>
+            <Play size={16} /> Play
+          </button>
+          <button className={item} onClick={() => { player.playNext(track); setOpen(false) }}>
+            <SkipForward size={16} /> Play next
+          </button>
+          <button className={item} onClick={() => { player.addToQueue(track); setOpen(false) }}>
+            <ListPlus size={16} /> Add to queue
+          </button>
+          <button className={item} onClick={() => { ui.openPlaylistPicker(track); setOpen(false) }}>
+            <Plus size={16} /> Add to playlist
+          </button>
+          <button
+            className={item}
+            onClick={() => {
+              const added = library.toggleLike(track)
+              ui.toast(added ? 'Added to Liked Songs' : 'Removed from Liked Songs')
+              setOpen(false)
+            }}
+          >
+            <Heart size={16} className={library.isLiked(track) ? 'fill-current text-cobalt-bright' : ''} />
+            {library.isLiked(track) ? 'Unlike' : 'Like'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function TrackCard({ track, queue }: { track: Track; queue?: Track[] }) {
+  const player = usePlayer()
+  const isCurrent = player.current?.id === track.id
+  return (
+    <article className="group w-[160px] flex-none snap-start md:w-[190px]">
+      <div className="card-art relative aspect-square overflow-hidden rounded-2xl bg-panel">
+        {track.artwork ? (
+          <img
+            src={track.artwork}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]"
+          />
+        ) : (
+          <div className="grid h-full place-items-center font-display text-4xl text-fog">V</div>
+        )}
+        <button
+          aria-label={`Play ${track.title}`}
+          onClick={() => void player.playTrack(track, queue)}
+          className="play-fab absolute bottom-3 right-3 grid h-12 w-12 translate-y-2 place-items-center rounded-full bg-cream text-ink opacity-0 shadow-xl shadow-black/60 hover:scale-105"
+        >
+          <Play size={20} className="ml-0.5 fill-current" />
+        </button>
+        {isCurrent && player.playing && (
+          <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1.5 backdrop-blur">
+            <EqBars />
+          </span>
+        )}
+      </div>
+      <div className="mt-3 flex items-start justify-between gap-1">
+        <div className="min-w-0">
+          <button
+            onClick={() => void player.playTrack(track, queue)}
+            className={`block w-full truncate text-left text-[14px] font-semibold leading-snug ${isCurrent ? 'text-cobalt-bright' : 'text-cream'}`}
+          >
+            {cleanTitle(track.title)}
+          </button>
+          <Link
+            to={`/artist/${encodeURIComponent(track.artist.split(',')[0].trim())}`}
+            className="block truncate text-[13px] text-fog transition hover:text-cream"
+          >
+            {displayArtist(track.artist)}
+          </Link>
+        </div>
+        <TrackMenu track={track} queue={queue} />
+      </div>
+    </article>
+  )
+}
+
+export function TrackRow({
+  track, queue, index, onRemove,
+}: {
+  track: Track
+  queue?: Track[]
+  index?: number
+  onRemove?: () => void
+}) {
+  const player = usePlayer()
+  const library = useLibrary()
+  const ui = useUi()
+  const isCurrent = player.current?.id === track.id
+  const liked = library.isLiked(track)
+  return (
+    <div
+      className={`group flex items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-white/[0.04] ${isCurrent ? 'bg-cobalt/[0.14]' : ''}`}
+    >
+      {index != null && (
+        <span className="w-6 flex-none text-center text-[13px] font-medium text-fog">
+          {isCurrent && player.playing ? <EqBars /> : index + 1}
+        </span>
+      )}
+      <button
+        onClick={() => void player.playTrack(track, queue)}
+        className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-panel"
+        aria-label={`Play ${track.title}`}
+      >
+        {track.artwork && <img src={track.artwork} alt="" loading="lazy" className="h-full w-full object-cover" />}
+        <span className="absolute inset-0 grid place-items-center bg-black/45 opacity-0 transition group-hover:opacity-100">
+          <Play size={17} className="fill-current text-cream" />
+        </span>
+      </button>
+      <div className="min-w-0 flex-1">
+        <button
+          onClick={() => void player.playTrack(track, queue)}
+          className={`block w-full truncate text-left text-[14px] font-semibold ${isCurrent ? 'text-cobalt-bright' : 'text-cream'}`}
+        >
+          {cleanTitle(track.title)}
+        </button>
+        <Link
+          to={`/artist/${encodeURIComponent(track.artist.split(',')[0].trim())}`}
+          className="block truncate text-[13px] text-fog hover:text-cream"
+        >
+          {displayArtist(track.artist)}
+        </Link>
+      </div>
+      <button
+        className="icon-btn h-10 w-10"
+        aria-label={liked ? 'Unlike' : 'Like'}
+        aria-pressed={liked}
+        onClick={() => {
+          const added = library.toggleLike(track)
+          ui.toast(added ? 'Added to Liked Songs' : 'Removed from Liked Songs')
+        }}
+      >
+        <Heart size={18} className={liked ? 'fill-current text-cobalt-bright' : ''} />
+      </button>
+      <span className="hidden w-10 flex-none text-right text-[13px] tabular-nums text-fog sm:block">
+        {fmtTime(track.duration)}
+      </span>
+      {onRemove ? (
+        <button className="icon-btn h-10 w-10 text-[13px] font-semibold" onClick={onRemove} aria-label="Remove from playlist">
+          ✕
+        </button>
+      ) : (
+        <TrackMenu track={track} queue={queue} />
+      )}
+    </div>
+  )
+}
