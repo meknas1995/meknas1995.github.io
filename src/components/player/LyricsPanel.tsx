@@ -1,5 +1,6 @@
+import { motion } from 'framer-motion'
 import { Mic2 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { engine } from '../../services/audio/engine'
 import { getLyrics, peekLyrics, type LyricLine, type Lyrics } from '../../services/lyrics'
 import { usePlayer } from '../../store/player'
@@ -25,6 +26,37 @@ const reducedMotion = () =>
   typeof window !== 'undefined' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+interface WordTiming {
+  word: string
+  start: number
+  end: number
+}
+
+/**
+ * Word-by-word karaoke timings. LRCLIB gives line timestamps (no word sync),
+ * so each line's span is distributed across its words proportional to word
+ * length — longer words get more time, like a singer holding them.
+ * Long instrumental gaps are capped so words don't crawl.
+ */
+function buildWordTimings(lines: LyricLine[]): WordTiming[][] {
+  return lines.map((line, i) => {
+    const words = line.text.split(/\s+/).filter(Boolean)
+    if (!words.length) return []
+    const next = lines[i + 1]?.time
+    const gap = next != null ? next - line.time : 4
+    const span = Math.max(0.6, Math.min(gap, Math.max(2.2, words.length * 0.55), 9))
+    const weights = words.map((w) => w.length + 1)
+    const total = weights.reduce((a, b) => a + b, 0)
+    let cursor = line.time
+    return words.map((word, k) => {
+      const dur = (weights[k] / total) * span
+      const timing = { word, start: cursor, end: cursor + dur }
+      cursor += dur
+      return timing
+    })
+  })
+}
+
 /** Binary search: last line whose time <= t (+lead). */
 function activeAt(lines: LyricLine[], t: number): number {
   let lo = 0
@@ -48,10 +80,12 @@ export function LyricsPanel({ track }: { track: Track }) {
   // Instant first paint when lyrics were prefetched.
   const [lyrics, setLyrics] = useState<Lyrics | null | undefined>(() => peekLyrics(track))
   const [activeIndex, setActiveIndex] = useState(-1)
+  const [activeWord, setActiveWord] = useState(-1)
 
   const listRef = useRef<HTMLDivElement>(null)
   const lineRefs = useRef<(HTMLButtonElement | null)[]>([])
   const activeRef = useRef(-1)
+  const wordRef = useRef(-1)
   const holdUntilRef = useRef(0)
   const animRef = useRef(0)
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -76,6 +110,7 @@ export function LyricsPanel({ track }: { track: Track }) {
   }, [track])
 
   const synced = lyrics?.synced ?? null
+  const wordTimings = useMemo(() => (synced ? buildWordTimings(synced) : []), [synced])
 
   /* ---------- eased auto-scroll ---------- */
   const cancelScrollAnim = useCallback(() => {
@@ -118,7 +153,8 @@ export function LyricsPanel({ track }: { track: Track }) {
     if (!synced) return
     let raf = 0
     const tick = () => {
-      const idx = activeAt(synced, engine.audio.currentTime)
+      const t = engine.audio.currentTime
+      const idx = activeAt(synced, t)
       if (idx !== activeRef.current) {
         activeRef.current = idx
         setActiveIndex(idx)
@@ -127,11 +163,26 @@ export function LyricsPanel({ track }: { track: Track }) {
           positionedRef.current = true
         }
       }
+      // Word-by-word flash: which word of the active line is being sung.
+      let word = -1
+      if (idx >= 0) {
+        const words = wordTimings[idx] ?? []
+        for (let k = words.length - 1; k >= 0; k--) {
+          if (t + LEAD >= words[k].start) {
+            word = k
+            break
+          }
+        }
+      }
+      if (word !== wordRef.current) {
+        wordRef.current = word
+        setActiveWord(word)
+      }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [synced, scrollToLine])
+  }, [synced, wordTimings, scrollToLine])
 
   // First paint of synced lyrics: jump straight to the current line
   // (before paint, so there's no visible scroll from the top).
@@ -173,14 +224,27 @@ export function LyricsPanel({ track }: { track: Track }) {
     // Immediate highlight + glide, don't wait for the next rAF tick.
     activeRef.current = index
     setActiveIndex(index)
+    wordRef.current = 0
+    setActiveWord(0)
     holdUntilRef.current = 0
     scrollToLine(index)
+  }
+
+  const onTapWord = (e: React.MouseEvent, timing: WordTiming, lineIndex: number, wordIndex: number) => {
+    e.stopPropagation()
+    seek(timing.start)
+    activeRef.current = lineIndex
+    setActiveIndex(lineIndex)
+    wordRef.current = wordIndex
+    setActiveWord(wordIndex)
+    holdUntilRef.current = 0
+    scrollToLine(lineIndex)
   }
 
   /* ---------- states (fixed height: player controls never shift) ---------- */
   if (lyrics === undefined) {
     return (
-      <div className="flex h-[44dvh] flex-col justify-center gap-4 px-4" aria-label="Loading lyrics">
+      <div className="flex h-full min-h-0 flex-1 flex-col justify-center gap-4 px-4" aria-label="Loading lyrics">
         {[72, 88, 60, 80, 52].map((w, i) => (
           <div
             key={i}
@@ -195,7 +259,7 @@ export function LyricsPanel({ track }: { track: Track }) {
 
   if (!lyrics || lyrics.instrumental) {
     return (
-      <div className="flex h-[44dvh] flex-col items-center justify-center gap-3 text-center">
+      <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
         <span className="grid h-14 w-14 place-items-center rounded-full border border-line bg-panel text-fog">
           <Mic2 size={22} />
         </span>
@@ -215,11 +279,11 @@ export function LyricsPanel({ track }: { track: Track }) {
     return (
       <div
         ref={listRef}
-        className="no-scrollbar relative h-[44dvh] overflow-y-auto overscroll-contain px-1 [mask-image:linear-gradient(to_bottom,transparent,black_14%,black_86%,transparent)]"
+        className="no-scrollbar relative h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 [mask-image:linear-gradient(to_bottom,transparent,black_14%,black_86%,transparent)]"
         aria-label="Synced lyrics"
       >
         {/* Spacers let the first/last lines reach the 40% anchor point. */}
-        <div className="h-[16dvh]" aria-hidden />
+        <div className="h-[30dvh]" aria-hidden />
         {synced.map((line, i) => {
           const dist = activeIndex < 0 ? i + 1 : Math.abs(i - activeIndex)
           const isActive = i === activeIndex
@@ -233,7 +297,7 @@ export function LyricsPanel({ track }: { track: Track }) {
               }}
               onClick={() => onTapLine(line, i)}
               aria-current={isActive ? 'true' : undefined}
-              className={`block w-full origin-left rounded-xl px-3 py-2 text-left font-display text-[21px] font-semibold leading-snug transition-[opacity,transform,filter,color] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[24px] ${
+              className={`block w-full origin-left rounded-xl px-3 py-2 text-left font-display text-[21px] font-semibold leading-snug transition-[opacity,transform,filter,color] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:text-[24px] md:text-[27px] ${
                 isActive ? 'text-cream' : 'text-fog hover:text-cream'
               }`}
               style={{
@@ -243,21 +307,50 @@ export function LyricsPanel({ track }: { track: Track }) {
                 willChange: dist <= 1 ? 'transform, opacity, filter' : undefined,
               }}
             >
-              {line.text || '♪'}
+              {isActive && wordTimings[i]?.length ? (
+                // Word-by-word karaoke flash on the active line.
+                wordTimings[i].map((timing, k) => {
+                  const state = k === activeWord ? 'now' : k < activeWord ? 'sung' : 'next'
+                  return (
+                    <span
+                      key={k}
+                      onClick={(e) => onTapWord(e, timing, i, k)}
+                      className={`mr-[0.28em] inline-block origin-bottom transition-[opacity,transform,color,text-shadow] duration-200 ease-out last:mr-0 ${
+                        state === 'now'
+                          ? 'text-white [text-shadow:0_0_16px_rgba(74,111,196,0.95),0_0_40px_rgba(52,84,161,0.75)]'
+                          : state === 'sung'
+                            ? 'text-cream/90'
+                            : 'text-cream/40'
+                      }`}
+                      style={{
+                        transform:
+                          state === 'now' && !reducedMotion() ? 'scale(1.07) translateY(-1px)' : 'scale(1)',
+                      }}
+                    >
+                      {timing.word}
+                    </span>
+                  )
+                })
+              ) : (
+                line.text || '♪'
+              )}
             </button>
           )
         })}
         <p className="px-3 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-fog/60">
           Lyrics via LRCLIB · tap a line to jump
         </p>
-        <div className="h-[18dvh]" aria-hidden />
+        <div className="h-[36dvh]" aria-hidden />
       </div>
     )
   }
 
   return (
-    <div
-      className="no-scrollbar h-[44dvh] overflow-y-auto overscroll-contain px-1 py-6 [mask-image:linear-gradient(to_bottom,transparent,black_10%,black_90%,transparent)]"
+    <motion.div
+      initial={{ opacity: 0, y: reducedMotion() ? 0 : 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className="no-scrollbar h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-6 [mask-image:linear-gradient(to_bottom,transparent,black_10%,black_90%,transparent)]"
       aria-label="Lyrics"
     >
       {lyrics.plain?.split('\n').map((line, i) => (
@@ -273,6 +366,6 @@ export function LyricsPanel({ track }: { track: Track }) {
       <p className="px-3 pb-2 pt-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-fog/60">
         Lyrics via LRCLIB
       </p>
-    </div>
+    </motion.div>
   )
 }

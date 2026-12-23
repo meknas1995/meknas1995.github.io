@@ -330,7 +330,11 @@ export function FullPlayer() {
             />
           )}
           <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-ink/40 via-ink/70 to-ink" />
-          <div className="relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-6 pt-4 sm:pb-10 sm:pt-5">
+          <div
+            className={`relative z-10 mx-auto flex min-h-[100dvh] w-full flex-col px-6 pb-6 pt-4 transition-[max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pb-10 sm:pt-5 ${
+              lyricsOpen ? 'max-w-6xl' : 'max-w-2xl'
+            }`}
+          >
             <div className="flex items-center justify-between">
               <button className="icon-btn h-11 w-11" onClick={() => setExpanded(false)} aria-label="Close player">
                 <ChevronDown size={24} />
@@ -366,6 +370,22 @@ export function FullPlayer() {
               </div>
             </div>
 
+            {/* Lyrics mode: song card left, lyrics right (md+).
+                Mobile: thumb+title row, lyrics fill, controls bottom. */}
+            <div
+              className={
+                lyricsOpen
+                  ? 'grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] [grid-template-areas:"card"_"lyrics"_"controls"] md:grid-cols-[minmax(300px,400px)_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-x-12 md:[grid-template-areas:"card_lyrics"_"controls_lyrics"]'
+                  : 'flex flex-1 flex-col'
+              }
+            >
+            <div
+              className={
+                lyricsOpen
+                  ? 'flex items-center gap-4 [grid-area:card] md:flex-col md:items-stretch md:gap-0'
+                  : 'flex flex-col'
+              }
+            >
             <motion.img
               key={current.id}
               initial={{ opacity: 0, scale: 0.94, y: 16 }}
@@ -373,14 +393,24 @@ export function FullPlayer() {
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
               src={current.artwork}
               alt=""
-              className={`mx-auto mt-4 aspect-square flex-none rounded-[28px] object-cover shadow-2xl shadow-black/80 transition-[width,border-radius] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:mt-6 ${
-                lyricsOpen ? 'w-[min(180px,44vw,20dvh)] rounded-[20px]' : 'w-[min(420px,86vw,40dvh)]'
+              className={`aspect-square flex-none rounded-[28px] object-cover shadow-2xl shadow-black/80 transition-[width,border-radius,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                lyricsOpen
+                  ? 'mt-3 w-16 rounded-[16px] md:mx-auto md:mt-6 md:w-[min(400px,100%,38dvh)] md:rounded-[28px]'
+                  : 'mx-auto mt-4 w-[min(420px,86vw,40dvh)] sm:mt-6'
               }`}
             />
 
-            <div className="mt-4 flex items-start justify-between gap-4 sm:mt-7">
+            <div
+              className={`flex min-w-0 flex-1 items-start justify-between gap-4 ${
+                lyricsOpen ? 'mt-3 md:mt-7 md:w-full' : 'mt-4 sm:mt-7'
+              }`}
+            >
               <div className="min-w-0">
-                <h2 className="line-clamp-2 font-display text-[24px] font-semibold leading-tight text-cream sm:text-[30px]">
+                <h2
+                  className={`line-clamp-2 font-display font-semibold leading-tight text-cream ${
+                    lyricsOpen ? 'text-[19px] md:text-[30px]' : 'text-[24px] sm:text-[30px]'
+                  }`}
+                >
                   {cleanTitle(current.title)}
                 </h2>
                 <p className="mt-1 truncate text-[15px] text-silver">{creditLine(current)}</p>
@@ -388,32 +418,35 @@ export function FullPlayer() {
               <LikeButton size={23} />
             </div>
 
-            <AnimatePresence initial={false} mode="wait">
-              {lyricsOpen ? (
+            {!lyricsOpen && (
+              <motion.div
+                key="visualizer"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-4 hidden justify-center [@media(min-height:681px)]:flex"
+              >
+                <Visualizer />
+              </motion.div>
+            )}
+            </div>
+
+            <AnimatePresence initial={false}>
+              {lyricsOpen && (
                 <motion.div
                   key={`lyrics-${current.id}`}
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10 }}
-                  transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-2"
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, transition: { duration: 0.18 } }}
+                  transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex min-h-0 flex-col pt-2 [grid-area:lyrics] md:pt-6"
                 >
                   <LyricsPanel track={current} />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="visualizer"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-4 hidden justify-center [@media(min-height:681px)]:flex"
-                >
-                  <Visualizer />
                 </motion.div>
               )}
             </AnimatePresence>
 
+            <div className={lyricsOpen ? '[grid-area:controls]' : ''}>
             <div className="mt-3 sm:mt-2">
               <SeekBar />
             </div>
@@ -494,6 +527,8 @@ export function FullPlayer() {
               >
                 {downloading ? <Loader2 size={21} className="animate-spin" /> : <Download size={21} strokeWidth={2.1} />}
               </button>
+            </div>
+            </div>
             </div>
             <p className="mt-4 hidden text-center text-[11px] tracking-[0.3em] text-fog [@media(min-height:681px)]:block">
               VIBEIFY · 320 KBPS
