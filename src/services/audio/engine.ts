@@ -38,6 +38,16 @@ class AudioEngine {
     this.audio.muted = m
   }
 
+  setRate(rate: number) {
+    const a = this.audio as HTMLAudioElement & {
+      preservesPitch?: boolean
+      webkitPreservesPitch?: boolean
+    }
+    a.preservesPitch = true
+    a.webkitPreservesPitch = true
+    a.playbackRate = rate
+  }
+
   /** Returns an analyser if WebAudio routing works, else null (fallback bars). */
   getAnalyser(): AnalyserNode | null {
     try {
