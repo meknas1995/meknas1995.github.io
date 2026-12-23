@@ -7,6 +7,25 @@ export const fmtTime = (s: number) => {
   return `${m}:${String(sec).padStart(2, '0')}`
 }
 
+/** Long totals for queue/playlist headers: "1h 5m", "42m", "3m 20s". */
+export const fmtTotal = (s: number) => {
+  if (!Number.isFinite(s) || s <= 0) return ''
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  if (h > 0) return m ? `${h}h ${m}m` : `${h}h`
+  if (m > 0) return `${m}m`
+  return `${Math.floor(s)}s`
+}
+
+/**
+ * Saavn CDN serves the same artwork at 50/150/250/500px via the size
+ * suffix ("...-150x150.jpg"). Always ask for 500x500 so cards and the
+ * full-screen player stay sharp; Artwork falls back to the original
+ * URL if the upgraded one ever 404s.
+ */
+export const hiResArtwork = (url?: string) =>
+  url ? url.replace(/-(?:50|150|250)x(?:50|150|250)(\.(?:jpe?g|png|webp))/i, '-500x500$1') : url
+
 export const cleanTitle = (t: string) =>
   t.replace(/\s*\(From\s+"[^"]+"\)\s*/gi, '').replace(/\s*\(From\s+[^)]+\)\s*/gi, '').trim()
 
