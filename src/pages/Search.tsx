@@ -237,8 +237,9 @@ export default function SearchPage() {
               : `Results for “${query}” — ${tracks.length} songs`}
           </p>
 
-          <div className="mt-4 px-2 md:px-5">
-            {searching ? (
+          {/* Keep previous results visible (dimmed) while typing — no flicker. */}
+          <div className={`mt-4 px-2 transition-opacity duration-300 md:px-5 ${searching && tracks.length ? 'pointer-events-none opacity-45' : ''}`}>
+            {searching && !tracks.length ? (
               <div className="space-y-2 px-3">
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="skeleton h-16 rounded-xl" />

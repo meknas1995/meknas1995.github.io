@@ -1,12 +1,117 @@
-import { Heart, Play, Plus, Trash2 } from 'lucide-react'
+import { BarChart3, Clock3, Heart, Play, Plus, Trash2, Trophy } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AlbumCard, PlaylistCover } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
 import { ArtistAvatar } from '../components/common/ArtistAvatar'
+import { Artwork } from '../components/common/Artwork'
 import { EmptyState, PageShell, RowScroller, Section } from '../components/common/ui'
 import { useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
+import { fmtListening, topArtists, topTracks, useStats } from '../store/stats'
 import { useUi } from '../store/ui'
+
+function StatsSection() {
+  const stats = useStats()
+  const tracks = topTracks(stats, 5)
+  const artists = topArtists(stats, 5)
+  if (!stats.totalPlays) {
+    return (
+      <Section eyebrow="Your Sound" title="Listening Stats">
+        <EmptyState title="No stats yet" hint="Play some songs — your top artists and tracks will appear here." />
+      </Section>
+    )
+  }
+  const maxArtistPlays = Math.max(1, ...artists.map((a) => a.plays))
+  return (
+    <Section eyebrow="Your Sound" title="Listening Stats">
+      <div className="grid gap-4 px-5 md:px-8 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+          <div className="rounded-3xl border border-line bg-[linear-gradient(150deg,#26355c,#20211f_70%)] p-5">
+            <BarChart3 size={20} className="text-cobalt-bright" />
+            <p className="mt-3 font-display text-[36px] font-semibold leading-none text-cream">
+              {stats.totalPlays}
+            </p>
+            <p className="mt-1.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-fog">
+              Songs played
+            </p>
+          </div>
+          <div className="rounded-3xl border border-line bg-panel p-5">
+            <Clock3 size={20} className="text-cobalt-bright" />
+            <p className="mt-3 font-display text-[36px] font-semibold leading-none text-cream">
+              {fmtListening(stats.totalSeconds)}
+            </p>
+            <p className="mt-1.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-fog">
+              Listening time
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-line bg-panel p-5">
+          <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.2em] text-fog">
+            <Trophy size={14} className="text-cobalt-bright" /> Top Artists
+          </p>
+          <div className="mt-4 space-y-3.5">
+            {artists.map((a, i) => (
+              <Link
+                key={a.name}
+                to={`/artist/${encodeURIComponent(a.name)}`}
+                className="group flex items-center gap-3"
+              >
+                <span className="w-5 flex-none text-center font-display text-[15px] font-semibold text-fog">
+                  {i + 1}
+                </span>
+                <ArtistAvatar name={a.name} className="h-10 w-10 flex-none" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold text-cream group-hover:text-cobalt-bright">
+                    {a.name}
+                  </span>
+                  <span className="mt-1 block h-1 overflow-hidden rounded-full bg-line">
+                    <span
+                      className="block h-full rounded-full bg-cobalt-bright transition-all duration-700"
+                      style={{ width: `${(a.plays / maxArtistPlays) * 100}%` }}
+                    />
+                  </span>
+                </span>
+                <span className="flex-none text-[12px] font-semibold tabular-nums text-fog">
+                  {a.plays} {a.plays === 1 ? 'play' : 'plays'}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-line bg-panel p-5">
+          <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.2em] text-fog">
+            <Trophy size={14} className="text-cobalt-bright" /> Top Songs
+          </p>
+          <div className="mt-4 space-y-3.5">
+            {tracks.map((t, i) => (
+              <div key={t.id} className="flex items-center gap-3">
+                <span className="w-5 flex-none text-center font-display text-[15px] font-semibold text-fog">
+                  {i + 1}
+                </span>
+                {t.artwork ? (
+                  <Artwork src={t.artwork} className="h-10 w-10 flex-none rounded-lg object-cover" />
+                ) : (
+                  <span className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-ink font-display text-fog">V</span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold text-cream">{t.title}</span>
+                  <span className="block truncate text-[12px] text-fog">
+                    {t.artist} · {fmtListening(t.seconds)}
+                  </span>
+                </span>
+                <span className="flex-none text-[12px] font-semibold tabular-nums text-fog">
+                  {t.plays} {t.plays === 1 ? 'play' : 'plays'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Section>
+  )
+}
 
 export default function Library() {
   const library = useLibrary()
@@ -30,6 +135,8 @@ export default function Library() {
           <Plus size={17} /> New playlist
         </button>
       </div>
+
+      <StatsSection />
 
       <Section eyebrow="Playlists" title="My Playlists">
         {library.playlists.length ? (

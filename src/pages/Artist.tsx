@@ -1,4 +1,4 @@
-import { Check, Play, Plus, Shuffle } from 'lucide-react'
+import { Check, Play, Plus, Radio, Shuffle } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { AlbumCard } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
@@ -83,6 +83,12 @@ export default function ArtistPage() {
             >
               {following ? <Check size={17} /> : <Plus size={17} />}
               {following ? 'Following' : 'Follow'}
+            </button>
+            <button
+              className="flex min-h-[50px] items-center gap-2.5 rounded-full border border-cream/25 bg-ink/40 px-7 text-sm font-bold text-cream backdrop-blur transition hover:bg-ink/70"
+              onClick={() => void player.startArtistRadio(decoded)}
+            >
+              <Radio size={17} /> Start radio
             </button>
           </div>
         </div>
