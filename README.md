@@ -24,6 +24,7 @@ deploy-pages).
 - Zustand (player, library, UI state; persisted to localStorage)
 - Lucide icons, Framer Motion
 - HTML5 Audio API (single global audio engine)
+- Firebase Auth + Realtime Database (optional accounts, library sync)
 
 ## API
 
@@ -55,6 +56,46 @@ unavailable. No endpoints or streams are invented.
 - Keyboard: Space, ←/→ seek, ↑/↓ volume, Ctrl/Cmd+K search
 - Responsive: desktop sidebar, tablet collapsible, mobile bottom nav
 - Accessibility: aria labels, focus rings, reduced-motion support
+
+## Firebase (accounts + library sync)
+
+VIBEIFY uses Firebase project **vibeify-musix** for optional accounts:
+
+- **Auth** — email/password login & sign-up (`src/store/auth.ts`,
+  account modal in the header/sidebar). The app works fully logged out;
+  the library then lives in localStorage only.
+- **Realtime Database sync** — when logged in, liked songs, playlists,
+  followed artists and saved albums sync to `users/{uid}/library`
+  (`src/services/sync.ts`): pulled and merged (union, no duplicates) on
+  login, pushed back debounced on every change.
+- **Analytics** — started only where supported (`initAnalytics` guard).
+- Config lives in `src/services/firebase.ts` and can be overridden with
+  `VITE_FIREBASE_*` env vars (see `.env.example`). The Firebase web
+  apiKey is client configuration, not a secret — security comes from
+  Auth + database rules.
+
+### One-time Firebase console setup
+
+1. **Authentication → Sign-in method:** enable **Email/Password**.
+2. **Authentication → Settings → Authorized domains:** add your GitHub
+   Pages domain (`<github-username>.github.io`) if it is not listed.
+3. **Realtime Database → Rules:** allow each user only their own node:
+
+   ```json
+   {
+     "rules": {
+       "users": {
+         "$uid": {
+           ".read": "auth !== null && auth.uid === $uid",
+           ".write": "auth !== null && auth.uid === $uid"
+         }
+       }
+     }
+   }
+   ```
+
+Until step 1 is done, login shows a clear "not enabled yet" message and
+the rest of the app keeps working.
 
 ## Develop
 
