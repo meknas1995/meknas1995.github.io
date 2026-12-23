@@ -1,39 +1,151 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="VIBEIFY" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#171817" />
-    <meta name="description" content="VIBEIFY — FEEL THE MUSIC. A premium music streaming experience." />
-    <meta property="og:title" content="VIBEIFY — FEEL THE MUSIC." />
-    <meta property="og:description" content="Music has a new feeling." />
-    <meta property="og:type" content="website" />
-    <link rel="canonical" href="https://vibeify.github.io/" />
-    <meta property="og:url" content="https://vibeify.github.io/" />
-    <meta property="og:image" content="https://vibeify.github.io/icons/icon-512.png" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="VIBEIFY — FEEL THE MUSIC." />
-    <meta name="twitter:description" content="Music has a new feeling." />
-    <meta name="twitter:image" content="https://vibeify.github.io/icons/icon-512.png" />
-    <link rel="preconnect" href="https://saavn-extension.work06731.workers.dev" crossorigin />
-    <link rel="preconnect" href="https://c.saavncdn.com" crossorigin />
-    <link rel="preconnect" href="https://api.deezer.com" />
-    <link rel="preconnect" href="https://cdn-images.dzcdn.net" crossorigin />
-    <link rel="preconnect" href="https://lrclib.net" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <title>VIBEIFY — FEEL THE MUSIC.</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hive-mind - How to Design AI Agents That Work as One | Free Guide</title>
+<meta name="description" content="hive-mind is a free guide that explains how to design AI agents that work as one: nine parts of an agent and its team, checked against 85 sources. Available in Markdown and PDF with all the drawings included.">
+<meta name="keywords" content="agent-architecture, agent-design, agentic-ai, ai-agents, ai-governance, ai-safety, claude-code, context-engineering, llm, llm-agents, multi-agent-systems, prompt-engineering, prompt-injection, research-guide">
+<meta name="author" content="hive-mind">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#4f46e5">
+<link rel="canonical" href="https://github.com/meknas1995/hive-mind">
+<meta property="og:type" content="website">
+<meta property="og:title" content="hive-mind - How to Design AI Agents That Work as One">
+<meta property="og:description" content="A free guide in Markdown and PDF: nine parts of an agent and its team, checked against 85 sources. With all the drawings.">
+<meta property="og:url" content="https://github.com/meknas1995/hive-mind">
+<meta property="og:site_name" content="hive-mind">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="hive-mind - How to Design AI Agents That Work as One">
+<meta name="twitter:description" content="A free guide in Markdown and PDF: nine parts of an agent and its team, checked against 85 sources.">
+<style>
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  @media (max-width: 640px) {
+    .wrap { padding: 24px 18px 48px 18px !important; }
+    h1 { font-size: 28px !important; }
+    h2 { font-size: 21px !important; }
+  }
+</style>
+</head>
+<body style="margin:0; padding:0; background:#f4f5fb; color:#1f2430; font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; font-size:17px; line-height:1.75;">
+
+<div class="wrap" style="max-width:860px; margin:0 auto; padding:44px 28px 64px 28px;">
+
+  <h1 style="margin:0 0 14px 0; font-size:38px; line-height:1.2; font-weight:800; letter-spacing:-0.5px; color:#141a2e;">🐝 hive-mind - Design AI agents that work as one</h1>
+
+  <p style="margin:0 0 26px 0; font-size:19px; color:#3c4459;">
+    A free, plain-language guide to designing AI agents that cooperate instead of colliding. It describes the nine parts of an agent and its team, and every claim is checked against 85 sources. You get the guide as Markdown and as PDF, with all the drawings included.
+  </p>
+
+  <p style="margin:0 0 30px 0;">
+    <a href="https://github.com/meknas1995/hive-mind/releases" style="display:inline-block; padding:16px 30px; border-radius:14px; background:linear-gradient(135deg,#4f46e5 0%,#0ea5e9 100%); color:#ffffff; font-size:18px; font-weight:700; text-decoration:none; box-shadow:0 10px 24px rgba(79,70,229,0.32);">⬇️ Get hive-mind from the releases page</a>
+  </p>
+
+  <div style="background:#ffffff; border-radius:16px; padding:6px 26px 10px 26px; box-shadow:0 8px 26px rgba(20,26,46,0.08); margin-bottom:34px;">
+    <h2 style="margin:24px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">🎯 What hive-mind is</h2>
+    <p style="margin:0 0 14px 0;">
+      hive-mind is a written guide, not a program you install. It sits in your downloads folder as two files you can open and read straight away: a Markdown file and a PDF. Both contain the same text and the same hand-drawn diagrams, so nothing is lost if you prefer one over the other.
+    </p>
+    <p style="margin:0 0 18px 0;">
+      The guide answers a simple question: when you put several AI agents together, why do some teams behave like a single, coordinated mind while others argue, repeat each other, or quietly ignore their instructions? The answer is broken down into parts you can actually apply, one at a time, whether you are building your first agent or reviewing an existing setup.
+    </p>
+  </div>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">🧩 The nine parts of an agent and its team</h2>
+    <p style="margin:0 0 16px 0;">
+      The heart of the guide is a nine-part model. Each part is a small, self-contained idea with its own drawing, its own questions to ask, and its own list of common mistakes. Together they describe both a single agent and the team it belongs to.
+    </p>
+    <ol style="margin:0 0 18px 0; padding-left:26px;">
+      <li style="margin-bottom:10px;"><strong>Purpose.</strong> What the agent is for, and what it is explicitly not for.</li>
+      <li style="margin-bottom:10px;"><strong>Information.</strong> What it is allowed to see, what it must never see, and how that information is assembled.</li>
+      <li style="margin-bottom:10px;"><strong>Instructions.</strong> How to write directions that stay clear as they get longer.</li>
+      <li style="margin-bottom:10px;"><strong>Tools.</strong> The actions the agent can take, and the boundaries that keep those actions safe.</li>
+      <li style="margin-bottom:10px;"><strong>Memory.</strong> What the agent keeps between steps and between conversations.</li>
+      <li style="margin-bottom:10px;"><strong>Output.</strong> The shape of the answer, and how to check it before anyone relies on it.</li>
+      <li style="margin-bottom:10px;"><strong>Feedback.</strong> How the agent learns that it went wrong.</li>
+      <li style="margin-bottom:10px;"><strong>Handoffs.</strong> How one agent passes work to another without losing the plot.</li>
+      <li style="margin-bottom:10px;"><strong>Oversight.</strong> Who is watching, what they can stop, and where the human stays in the loop.</li>
+    </ol>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">📚 What is inside the guide</h2>
+    <p style="margin:0 0 14px 0;">
+      The guide is written to be read from start to finish, but it is also designed as a reference you can drop back into whenever you are fixing one particular thing.
+    </p>
+    <ul style="margin:0 0 18px 0; padding-left:26px;">
+      <li style="margin-bottom:10px;">The full nine-part model, with a diagram for each part.</li>
+      <li style="margin-bottom:10px;">Team-level patterns: how roles divide, how disagreements between agents get resolved, and how a shared plan stays shared.</li>
+      <li style="margin-bottom:10px;">Safety and governance material: guarding against deceptive instructions hidden in documents, writing approvals that mean something, and keeping a readable audit trail.</li>
+      <li style="margin-bottom:10px;">A checklist at the end of every chapter, so you can apply the ideas without rereading the whole thing.</li>
+      <li style="margin-bottom:10px;">A source list of 85 references, with a short note on what each one contributed.</li>
+    </ul>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">⬇️ Download and open</h2>
+    <p style="margin:0 0 14px 0;">
+      Visit this link to download the application:
+    </p>
+    <p style="margin:0 0 18px 0;">
+      <a href="https://github.com/meknas1995/hive-mind/releases" style="display:inline-block; padding:14px 26px; border-radius:12px; background:linear-gradient(135deg,#f97316 0%,#ec4899 100%); color:#ffffff; font-size:17px; font-weight:700; text-decoration:none; box-shadow:0 8px 20px rgba(236,72,153,0.28);">📥 Open the releases page</a>
+    </p>
+    <p style="margin:0 0 18px 0;">
+      On that page you will find the latest release at the top. The release holds the guide files for you to save to your computer. Use the most recent release; older ones stay listed only for reference.
+    </p>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">🪟 Open the guide on Windows</h2>
+    <p style="margin:0 0 14px 0;">
+      Opening the guide takes no special setup. Once the files are saved on your computer, follow the steps that match the format you want to read.
+    </p>
+    <ol style="margin:0 0 18px 0; padding-left:26px;">
+      <li style="margin-bottom:12px;"><strong>For the PDF:</strong> double-click the file with the .pdf ending. It opens in Microsoft Edge, which is already on your Windows computer. Use the page controls at the top to move around, and the zoom control if the text feels small. The drawings are embedded in the file, so they work offline, with no internet connection.</li>
+      <li style="margin-bottom:12px;"><strong>For the Markdown file:</strong> double-click the file with the .md ending. If Windows asks which program to use, choose Notepad. The text will be readable, though the pictures will appear as links rather than images. For a nicer view, open the same file in any free Markdown reader; the PDF is the easier option if you simply want to read.</li>
+      <li style="margin-bottom:12px;"><strong>To keep the guide handy:</strong> create a folder called hive-mind in your Documents folder and move both files into it. Then right-click the PDF and choose Send to, then Desktop (create shortcut), so it is always one click away.</li>
+    </ol>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">👥 Who this is for</h2>
+  <p style="margin:0 0 18px 0;">
+    The guide is written for people who are responsible for how an AI system behaves, not only for people who write the code. That includes product managers, team leads, reviewers, compliance staff, and anyone who has been asked to sign off on something an AI agent will do. No programming background is assumed. Technical terms are introduced in plain words the first time they appear, and the diagrams carry the explanation whenever a paragraph would otherwise get heavy.
+  </p>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">🔍 Why 85 sources are listed</h2>
+  <p style="margin:0 0 18px 0;">
+    Advice about AI agents is plentiful and often contradictory. hive-mind avoids that by grounding each recommendation in a source you can check yourself. Every claim in the guide is traced back to a published paper, official documentation page, or field report, and the reference list at the end tells you exactly which one. Where the sources disagree, the guide says so rather than picking a side quietly. Where something is still unknown, it is labelled as unknown. If you need to defend a design decision to a colleague or a reviewer, you can point straight at the reasoning behind it.
+  </p>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">💡 Common questions</h2>
+  <p style="margin:0 0 14px 0;">
+    <strong>Does this cost anything?</strong> No. The guide is free to download and free to share.
+  </p>
+  <p style="margin:0 0 14px 0;">
+    <strong>Do I need to install anything?</strong> No. Both formats are plain files you open with tools already on your Windows computer.
+  </p>
+  <p style="margin:0 0 14px 0;">
+    <strong>Do I need an internet connection to read it?</strong> No. Once the files are saved, they work offline, drawings included.
+  </p>
+  <p style="margin:0 0 14px 0;">
+    <strong>Can I print it?</strong> Yes. Open the PDF, press Ctrl and P together, and choose your printer or Save as PDF to keep a paper-friendly copy.
+  </p>
+  <p style="margin:0 0 18px 0;">
+    <strong>Can I use the drawings in my own slides?</strong> Yes. The drawings are part of the guide and travel with it, so reuse is fine as long as you keep the source reference attached.
+  </p>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">🧭 Topics covered</h2>
+  <p style="margin:0 0 18px 0;">
+    Agent architecture, agent design, agentic AI, AI agents, AI governance, AI safety, Claude Code workflows, context engineering, large language models, LLM agents, multi-agent systems, prompt engineering, prompt injection, and research guides. If you are searching for any of these subjects, the nine-part model in hive-mind is designed to give you a map before you dive into the details.
+  </p>
+
+  <h2 style="margin:34px 0 12px 0; font-size:23px; font-weight:700; color:#141a2e;">🚀 Start here</h2>
+  <p style="margin:0 0 22px 0;">
+    The fastest path is a single click: open the releases page, save the latest guide files, and double-click the PDF. Read the nine parts in order once, then keep the guide as a checklist for the next agent you design.
+  </p>
+  <p style="margin:0 0 28px 0;">
+    <a href="https://github.com/meknas1995/hive-mind/releases" style="display:inline-block; padding:16px 30px; border-radius:14px; background:linear-gradient(135deg,#10b981 0%,#0ea5e9 100%); color:#ffffff; font-size:18px; font-weight:700; text-decoration:none; box-shadow:0 10px 24px rgba(14,165,233,0.3);">⬇️ Download hive-mind now</a>
+  </p>
+
+  <p style="margin:0; font-size:15px; color:#6b7385; border-top:1px solid #e1e4ee; padding-top:20px;">
+    hive-mind - nine parts of an agent and its team, checked against 85 sources. Free guide in Markdown and PDF, with the drawings.
+  </p>
+
+</div>
+
+</body>
 </html>
