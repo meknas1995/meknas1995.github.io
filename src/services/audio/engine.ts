@@ -4,9 +4,6 @@
  */
 class AudioEngine {
   audio: HTMLAudioElement
-  private ctx: AudioContext | null = null
-  private analyser: AnalyserNode | null = null
-  private source: MediaElementAudioSourceNode | null = null
 
   constructor() {
     this.audio = new Audio()
@@ -48,24 +45,6 @@ class AudioEngine {
     a.playbackRate = rate
   }
 
-  /** Returns an analyser if WebAudio routing works, else null (fallback bars). */
-  getAnalyser(): AnalyserNode | null {
-    try {
-      if (!this.ctx) {
-        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-        this.ctx = new AC()
-        this.source = this.ctx.createMediaElementSource(this.audio)
-        this.analyser = this.ctx.createAnalyser()
-        this.analyser.fftSize = 128
-        this.source.connect(this.analyser)
-        this.analyser.connect(this.ctx.destination)
-      }
-      if (this.ctx.state === 'suspended') void this.ctx.resume()
-      return this.analyser
-    } catch {
-      return null
-    }
-  }
 }
 
 export const engine = new AudioEngine()
