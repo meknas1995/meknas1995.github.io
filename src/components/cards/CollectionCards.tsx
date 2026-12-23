@@ -1,6 +1,6 @@
-import { Play } from 'lucide-react'
+import { ListMusic, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { Album, Artist } from '../../types'
+import type { Album, Artist, Track } from '../../types'
 import { usePlayer } from '../../store/player'
 import { ArtistAvatar } from '../common/ArtistAvatar'
 
@@ -67,5 +67,46 @@ export function MoodCard({ slug, title, blurb }: { slug: string; title: string; 
         <Play size={16} className="ml-0.5 fill-current" />
       </span>
     </Link>
+  )
+}
+
+/**
+ * Adaptive playlist mosaic: 1 cover fills the square, 2 sit side by side,
+ * 3 = one tall + two stacked, 4 = 2x2 grid. Never a half-width strip.
+ */
+export function PlaylistCover({
+  tracks, className = '', iconSize = 40,
+}: {
+  tracks: Track[]
+  className?: string
+  iconSize?: number
+}) {
+  const covers = [...new Set(tracks.map((t) => t.artwork).filter(Boolean))].slice(0, 4)
+  const layout =
+    covers.length <= 1
+      ? 'grid-cols-1 grid-rows-1'
+      : covers.length === 2
+        ? 'grid-cols-2 grid-rows-1'
+        : 'grid-cols-2 grid-rows-2'
+  return (
+    <div className={`grid aspect-square overflow-hidden bg-panel ${layout} ${className}`}>
+      {covers.length ? (
+        covers.map((c, i) => (
+          <img
+            key={c}
+            src={c}
+            alt=""
+            loading="lazy"
+            className={`h-full min-h-0 w-full object-cover ${
+              covers.length === 3 && i === 0 ? 'row-span-2' : ''
+            }`}
+          />
+        ))
+      ) : (
+        <span className="grid place-items-center text-fog">
+          <ListMusic size={iconSize} />
+        </span>
+      )}
+    </div>
   )
 }

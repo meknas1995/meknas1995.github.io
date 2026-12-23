@@ -1,8 +1,8 @@
-import { Heart, ListPlus, MoreHorizontal, Play, Plus, SkipForward } from 'lucide-react'
+import { Disc3, Heart, ListPlus, Mic2, MoreHorizontal, Play, Plus, Share2, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { Track } from '../../types'
-import { cleanTitle, displayArtist, fmtTime } from '../../utils/format'
+import { albumTitleOf, cleanTitle, creditLine, fmtTime, leadArtist } from '../../utils/format'
 import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
 import { useUi } from '../../store/ui'
@@ -10,7 +10,8 @@ import { EqBars } from '../common/ui'
 
 export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  const [pos, setPos] = useState<{ x: number; y: number; up: boolean } | null>(null)
+  const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
   const player = usePlayer()
   const library = useLibrary()
@@ -42,7 +43,8 @@ export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
         onClick={(e) => {
           e.stopPropagation()
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-          setPos({ x: r.right, y: r.top })
+          // Open upward normally; downward when too close to the top.
+          setPos({ x: r.right, y: r.top < 460 ? r.bottom : r.top, up: r.top >= 460 })
           setOpen((v) => !v)
         }}
       >
@@ -50,8 +52,10 @@ export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
       </button>
       {open && (
         <div
-          className="fixed z-[95] w-56 -translate-x-full -translate-y-full rounded-2xl border border-line bg-panel2 p-1.5 shadow-2xl shadow-black/70"
-          style={pos ? { left: pos.x, top: pos.y - 6 } : undefined}
+          className={`fixed z-[95] w-56 -translate-x-full rounded-2xl border border-line bg-panel2 p-1.5 shadow-2xl shadow-black/70 ${
+            pos?.up ? '-translate-y-full' : ''
+          }`}
+          style={pos ? { left: pos.x, top: pos.up ? pos.y - 6 : pos.y + 6 } : undefined}
         >
           <button className={item} onClick={() => { void player.playTrack(track, queue); setOpen(false) }}>
             <Play size={16} /> Play
@@ -75,6 +79,45 @@ export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
           >
             <Heart size={16} className={library.isLiked(track) ? 'fill-current text-cobalt-bright' : ''} />
             {library.isLiked(track) ? 'Unlike' : 'Like'}
+          </button>
+          <div className="mx-2 my-1 border-t border-line" />
+          <button
+            className={item}
+            onClick={() => {
+              setOpen(false)
+              navigate(`/album/${encodeURIComponent(albumTitleOf(track))}`)
+            }}
+          >
+            <Disc3 size={16} /> Go to album
+          </button>
+          <button
+            className={item}
+            onClick={() => {
+              setOpen(false)
+              navigate(`/artist/${encodeURIComponent(leadArtist(track))}`)
+            }}
+          >
+            <Mic2 size={16} /> Go to artist
+          </button>
+          <button
+            className={item}
+            onClick={() => {
+              setOpen(false)
+              const url = `${window.location.origin}${window.location.pathname}#/album/${encodeURIComponent(albumTitleOf(track))}`
+              const text = `${cleanTitle(track.title)} — ${creditLine(track)} on VIBEIFY`
+              if (navigator.share) {
+                navigator.share({ title: text, text, url }).catch(() => {})
+              } else if (navigator.clipboard?.writeText) {
+                navigator.clipboard
+                  .writeText(url)
+                  .then(() => ui.toast('Link copied'))
+                  .catch(() => ui.toast('Could not copy link'))
+              } else {
+                ui.toast('Sharing not supported here')
+              }
+            }}
+          >
+            <Share2 size={16} /> Share
           </button>
         </div>
       )}
@@ -120,10 +163,10 @@ export function TrackCard({ track, queue }: { track: Track; queue?: Track[] }) {
             {cleanTitle(track.title)}
           </button>
           <Link
-            to={`/artist/${encodeURIComponent(track.artist.split(',')[0].trim())}`}
+            to={`/artist/${encodeURIComponent(leadArtist(track))}`}
             className="block truncate text-[13px] text-fog transition hover:text-cream"
           >
-            {displayArtist(track.artist)}
+            {creditLine(track)}
           </Link>
         </div>
         <TrackMenu track={track} queue={queue} />
@@ -172,10 +215,10 @@ export function TrackRow({
           {cleanTitle(track.title)}
         </button>
         <Link
-          to={`/artist/${encodeURIComponent(track.artist.split(',')[0].trim())}`}
+          to={`/artist/${encodeURIComponent(leadArtist(track))}`}
           className="block truncate text-[13px] text-fog hover:text-cream"
         >
-          {displayArtist(track.artist)}
+          {creditLine(track)}
         </Link>
       </div>
       <button
