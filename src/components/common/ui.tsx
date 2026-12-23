@@ -36,7 +36,7 @@ export function Section({
 
 export function RowScroller({ children }: { children: ReactNode }) {
   return (
-    <div className="no-scrollbar fade-edges flex snap-x gap-4 overflow-x-auto scroll-smooth px-5 pb-2 md:px-8">
+    <div className="stagger no-scrollbar fade-edges flex snap-x gap-4 overflow-x-auto scroll-smooth px-5 pb-2 md:px-8">
       {children}
     </div>
   )
