@@ -1,7 +1,8 @@
 import {
-  Cloud, Compass, Heart, Home, Library, ListMusic, Plus, Search, Sparkles, User,
+  Cloud, Compass, Download, Heart, Home, Library, ListMusic, Plus, Search,
+  Settings, Sparkles, User,
 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../store/auth'
 import { useLibrary } from '../../store/library'
@@ -11,6 +12,9 @@ import { Logo } from '../common/Logo'
 import { FullPlayer, PlayerBar, QueueDrawer } from '../player/Player'
 import { AuthModal } from '../modals/AuthModal'
 import { CreatePlaylistModal, PlaylistPicker, Toasts } from '../modals/Modals'
+import { SettingsModal } from '../modals/SettingsModal'
+import { preloadRoute } from '../../app/routes'
+import { usePwa } from '../../services/pwa'
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -65,11 +69,22 @@ export function Layout() {
   const playlists = useLibrary((s) => s.playlists)
   const likedCount = useLibrary((s) => s.liked.length)
   const setCreateOpen = useUi((s) => s.setCreatePlaylistOpen)
+  const setSettingsOpen = useUi((s) => s.setSettingsOpen)
+  const installEvent = usePwa((s) => s.installEvent)
+  const promptInstall = usePwa((s) => s.promptInstall)
   const hasPlayer = usePlayer((s) => !!s.current)
   const navigate = useNavigate()
 
+  // Scroll restoration per route: remember where each page was left and
+  // return there; first visit to a page starts at the top.
+  const scrollPositions = useRef(new Map<string, number>())
+  const prevPath = useRef(location.pathname)
   useEffect(() => {
-    document.getElementById('main-scroll')?.scrollTo({ top: 0 })
+    const main = document.getElementById('main-scroll')
+    if (!main) return
+    scrollPositions.current.set(prevPath.current, main.scrollTop)
+    prevPath.current = location.pathname
+    main.scrollTo({ top: scrollPositions.current.get(location.pathname) || 0 })
   }, [location.pathname])
 
   return (
@@ -90,6 +105,8 @@ export function Layout() {
                 to={to}
                 end={end}
                 title={label}
+                onMouseEnter={() => preloadRoute(to)}
+                onFocus={() => preloadRoute(to)}
                 aria-label={label}
                 className={({ isActive }) =>
                   `flex min-h-[48px] items-center gap-3.5 rounded-xl px-3.5 text-[14px] font-semibold transition ${
@@ -154,9 +171,23 @@ export function Layout() {
                 </p>
               )}
             </div>
+            {installEvent && (
+              <button
+                onClick={() => void promptInstall()}
+                className="btn-cobalt mt-3 flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-bold"
+              >
+                <Download size={16} /> Install VIBEIFY app
+              </button>
+            )}
+            <button
+              onClick={() => setSettingsOpen(true)}
+              className="mt-3 flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-left text-[13px] font-semibold text-fog transition hover:bg-white/[0.04] hover:text-cream"
+            >
+              <Settings size={17} /> Settings
+            </button>
             <button
               onClick={() => setAuthOpen(true)}
-              className="mt-3 flex min-h-[52px] items-center gap-3 rounded-xl border border-line bg-panel px-3 text-left transition hover:border-cobalt-bright"
+              className="mt-2 flex min-h-[52px] items-center gap-3 rounded-xl border border-line bg-panel px-3 text-left transition hover:border-cobalt-bright"
               aria-label={authUser ? 'Your account' : 'Log in to sync your library'}
             >
               {authUser?.photoURL ? (
@@ -211,6 +242,13 @@ export function Layout() {
             </button>
             <button
               className="grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-panel text-fog transition hover:border-cobalt-bright hover:text-cream lg:hidden"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Settings"
+            >
+              <Settings size={19} />
+            </button>
+            <button
+              className="grid h-11 w-11 flex-none place-items-center rounded-full border border-line bg-panel text-fog transition hover:border-cobalt-bright hover:text-cream lg:hidden"
               onClick={() => setAuthOpen(true)}
               aria-label={authUser ? 'Your account' : 'Log in to sync your library'}
             >
@@ -262,6 +300,8 @@ export function Layout() {
               key={to}
               to={to}
               end={end}
+              onMouseEnter={() => preloadRoute(to)}
+              onFocus={() => preloadRoute(to)}
               className={({ isActive }) =>
                 `flex min-h-[68px] flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${
                   isActive ? 'text-cobalt-bright' : 'text-fog'
@@ -281,6 +321,7 @@ export function Layout() {
       <PlaylistPicker />
       <CreatePlaylistModal />
       <AuthModal />
+      <SettingsModal />
       <Toasts />
     </div>
   )
