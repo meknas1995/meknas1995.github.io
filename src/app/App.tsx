@@ -1,16 +1,27 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '../components/layout/Layout'
 
-const Home = lazy(() => import('../pages/Home'))
-const Explore = lazy(() => import('../pages/Explore'))
-const SearchPage = lazy(() => import('../pages/Search'))
-const Vibe = lazy(() => import('../pages/Vibe'))
-const Collection = lazy(() => import('../pages/Collection'))
-const AlbumPage = lazy(() => import('../pages/Album'))
-const ArtistPage = lazy(() => import('../pages/Artist'))
-const Library = lazy(() => import('../pages/Library'))
-const PlaylistPage = lazy(() => import('../pages/Playlist'))
+const loaders = {
+  Home: () => import('../pages/Home'),
+  Explore: () => import('../pages/Explore'),
+  SearchPage: () => import('../pages/Search'),
+  Vibe: () => import('../pages/Vibe'),
+  Collection: () => import('../pages/Collection'),
+  AlbumPage: () => import('../pages/Album'),
+  ArtistPage: () => import('../pages/Artist'),
+  Library: () => import('../pages/Library'),
+  PlaylistPage: () => import('../pages/Playlist'),
+}
+const Home = lazy(loaders.Home)
+const Explore = lazy(loaders.Explore)
+const SearchPage = lazy(loaders.SearchPage)
+const Vibe = lazy(loaders.Vibe)
+const Collection = lazy(loaders.Collection)
+const AlbumPage = lazy(loaders.AlbumPage)
+const ArtistPage = lazy(loaders.ArtistPage)
+const Library = lazy(loaders.Library)
+const PlaylistPage = lazy(loaders.PlaylistPage)
 
 function Loading() {
   return (
@@ -27,6 +38,18 @@ function Loading() {
 }
 
 export default function App() {
+  // Warm every route chunk shortly after first paint so page changes are
+  // instant instead of lingering on the previous page while a chunk loads.
+  useEffect(() => {
+    const warm = () => Object.values(loaders).forEach((load) => void load().catch(() => {}))
+    const idle = window.requestIdleCallback?.bind(window)
+    if (idle) {
+      const id = idle(warm, { timeout: 2500 })
+      return () => window.cancelIdleCallback?.(id)
+    }
+    const t = setTimeout(warm, 1200)
+    return () => clearTimeout(t)
+  }, [])
   return (
     <HashRouter>
       <Suspense fallback={<Loading />}>
