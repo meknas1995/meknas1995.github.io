@@ -14,7 +14,16 @@ import { deriveAlbums } from '../utils/format'
 export default function ArtistPage() {
   const { name = '' } = useParams()
   const decoded = decodeURIComponent(name)
-  const { tracks, loading, error, retry } = useTracks(decoded, 18)
+  const { tracks: rawTracks, loading, error, retry } = useTracks(decoded, 18)
+  // Stamp the page artist as primary so credit lines (rows + player)
+  // show them first instead of truncating them behind composers etc.
+  const tracks = rawTracks.map((t) => {
+    const credit = t.artist
+      .split(',')
+      .map((x) => x.trim())
+      .find((x) => x.toLowerCase() === decoded.toLowerCase())
+    return credit ? { ...t, primaryArtist: credit } : t
+  })
   const player = usePlayer()
   const library = useLibrary()
   const toast = useUi((s) => s.toast)

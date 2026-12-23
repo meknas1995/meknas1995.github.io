@@ -9,7 +9,7 @@ import { COLLECTIONS, englishHits, searchRich } from '../services/api/saavn'
 import { useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
 import type { Track } from '../types'
-import { deriveAlbums, deriveArtists } from '../utils/format'
+import { deriveAlbums, deriveArtists, preferFullLength } from '../utils/format'
 
 function TrackSection({
   eyebrow, title, query, slug,
@@ -19,7 +19,8 @@ function TrackSection({
   query: string
   slug: string
 }) {
-  const { tracks, loading, error, retry } = useTracks(query)
+  const { tracks: raw, loading, error, retry } = useTracks(query)
+  const tracks = preferFullLength(raw)
   return (
     <Section eyebrow={eyebrow} title={title} to={`/collection/${slug}`}>
       {loading ? (
@@ -42,7 +43,7 @@ function EnglishSection() {
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     englishHits()
-      .then(setTracks)
+      .then((t) => setTracks(preferFullLength(t, 8)))
       .catch(() => setTracks([]))
       .finally(() => setLoading(false))
   }, [])
@@ -73,14 +74,15 @@ export default function Home() {
     const seed = new Date().getDate()
     const queries = ['arijit singh', 'punjabi hits', 'romantic hindi songs', 'bollywood hits', 'indie hindi']
     searchRich(queries[seed % queries.length], 14)
-      .then(setDaily)
+      .then((t) => setDaily(preferFullLength(t)))
       .catch(() => setDaily([]))
   }, [])
 
-  const hero = trending.tracks[0]
-  const albums = deriveAlbums(trending.tracks).slice(0, 12)
-  const artists = deriveArtists([...trending.tracks, ...daily]).slice(0, 12)
-  const recommended = liked.length ? daily : trending.tracks.slice(6, 20)
+  const trendingTracks = preferFullLength(trending.tracks)
+  const hero = trendingTracks[0]
+  const albums = deriveAlbums(trendingTracks).slice(0, 12)
+  const artists = deriveArtists([...trendingTracks, ...daily]).slice(0, 12)
+  const recommended = liked.length ? daily : trendingTracks.slice(6, 20)
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
@@ -108,15 +110,15 @@ export default function Home() {
           <div className="mt-7 flex flex-wrap gap-3">
             <button
               className="btn-primary flex min-h-[52px] items-center gap-2.5 rounded-full px-7 text-sm font-bold"
-              onClick={() => trending.tracks.length && void player.playQueue(trending.tracks)}
+              onClick={() => trendingTracks.length && void player.playQueue(trendingTracks)}
             >
               <Play size={18} className="fill-current" /> Play trending
             </button>
             <button
               className="flex min-h-[52px] items-center gap-2.5 rounded-full border border-cream/25 bg-ink/40 px-7 text-sm font-bold text-cream backdrop-blur transition hover:bg-ink/70"
               onClick={() =>
-                trending.tracks.length &&
-                void player.playQueue(trending.tracks, Math.floor(Math.random() * trending.tracks.length), true)
+                trendingTracks.length &&
+                void player.playQueue(trendingTracks, Math.floor(Math.random() * trendingTracks.length), true)
               }
             >
               <Shuffle size={17} /> Shuffle play
@@ -153,8 +155,8 @@ export default function Home() {
           <ErrorState message={trending.error} onRetry={trending.retry} />
         ) : (
           <RowScroller>
-            {trending.tracks.slice(0, 14).map((t) => (
-              <TrackCard key={t.id} track={t} queue={trending.tracks} />
+            {trendingTracks.slice(0, 14).map((t) => (
+              <TrackCard key={t.id} track={t} queue={trendingTracks} />
             ))}
           </RowScroller>
         )}

@@ -4,6 +4,7 @@ import { TrackCard } from '../components/cards/TrackCard'
 import { CardSkeletons, ErrorState, PageShell, RowScroller, Section } from '../components/common/ui'
 import { useTracks } from '../hooks/useTracks'
 import { COLLECTIONS } from '../services/api/saavn'
+import { preferFullLength } from '../utils/format'
 
 const GENRES = [
   'romantic', 'sad', 'party', 'workout', 'chill', 'indie',
@@ -11,8 +12,10 @@ const GENRES = [
 ]
 
 export default function Explore() {
-  const trending = useTracks(COLLECTIONS.trending.query)
-  const fresh = useTracks(COLLECTIONS['new-releases'].query)
+  const trendingRaw = useTracks(COLLECTIONS.trending.query)
+  const freshRaw = useTracks(COLLECTIONS['new-releases'].query)
+  const trending = { ...trendingRaw, tracks: preferFullLength(trendingRaw.tracks) }
+  const fresh = { ...freshRaw, tracks: preferFullLength(freshRaw.tracks) }
   return (
     <PageShell>
       <div className="px-5 pt-2 md:px-8">

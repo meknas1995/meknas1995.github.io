@@ -1,7 +1,9 @@
-import { Check, ListMusic, Pencil, Play, Shuffle, Trash2 } from 'lucide-react'
+import { Check, Pencil, Play, Shuffle, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { PlaylistCover } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
+import { ConfirmModal } from '../components/modals/Modals'
 import { EmptyState, PageShell } from '../components/common/ui'
 import { useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
@@ -19,6 +21,7 @@ export default function PlaylistPage() {
   const [name, setName] = useState('')
   const [desc, setDesc] = useState('')
   const dragFrom = useRef<number | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   if (!playlist) {
     return (
@@ -33,21 +36,16 @@ export default function PlaylistPage() {
     )
   }
 
-  const covers = [...new Set(playlist.tracks.map((t) => t.artwork).filter(Boolean))].slice(0, 4)
   const total = playlist.tracks.reduce((sum, t) => sum + (t.duration || 0), 0)
 
   return (
     <PageShell>
       <div className="flex flex-col gap-6 px-5 pt-2 sm:flex-row sm:items-end md:px-8">
-        <div className="grid aspect-square w-52 flex-none grid-cols-2 overflow-hidden rounded-[24px] bg-panel shadow-2xl shadow-black/60 md:w-64">
-          {covers.length ? (
-            covers.map((c) => <img key={c} src={c} alt="" className="h-full w-full object-cover" />)
-          ) : (
-            <span className="col-span-2 grid place-items-center text-fog">
-              <ListMusic size={56} />
-            </span>
-          )}
-        </div>
+        <PlaylistCover
+          tracks={playlist.tracks}
+          iconSize={56}
+          className="w-52 flex-none rounded-[24px] shadow-2xl shadow-black/60 md:w-64"
+        />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">Playlist</p>
           {editing ? (
@@ -125,11 +123,7 @@ export default function PlaylistPage() {
                 <button
                   className="icon-btn h-[50px] w-[50px] border border-line bg-panel"
                   aria-label="Delete playlist"
-                  onClick={() => {
-                    library.deletePlaylist(playlist.id)
-                    toast('Playlist deleted')
-                    navigate('/library')
-                  }}
+                  onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 size={18} />
                 </button>
@@ -174,6 +168,18 @@ export default function PlaylistPage() {
           ))
         )}
       </div>
+      <ConfirmModal
+        open={confirmDelete}
+        title="Delete playlist?"
+        message={`“${playlist.name}” and its ${playlist.tracks.length} ${playlist.tracks.length === 1 ? 'song' : 'songs'} will be removed from your library. This cannot be undone.`}
+        confirmLabel="Delete playlist"
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          library.deletePlaylist(playlist.id)
+          toast('Playlist deleted')
+          navigate('/library')
+        }}
+      />
     </PageShell>
   )
 }

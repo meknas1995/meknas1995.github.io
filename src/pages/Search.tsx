@@ -1,13 +1,16 @@
-import { Clock, Search as SearchIcon, Trash2, X } from 'lucide-react'
+import { Check, Clock, Play, Plus, Search as SearchIcon, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AlbumCard, ArtistCard, MoodCard } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
 import { ArtistAvatar } from '../components/common/ArtistAvatar'
 import { EmptyState, ErrorState, PageShell } from '../components/common/ui'
 import { COLLECTIONS, searchRich } from '../services/api/saavn'
 import { useLibrary } from '../store/library'
+import { usePlayer } from '../store/player'
+import { useUi } from '../store/ui'
 import type { Track } from '../types'
-import { deriveAlbums, deriveArtists } from '../utils/format'
+import { cleanTitle, deriveAlbums, deriveArtists } from '../utils/format'
 
 type Tab = 'songs' | 'albums' | 'artists'
 
@@ -23,6 +26,10 @@ export default function SearchPage() {
   const [error, setError] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
   const history = useLibrary((s) => s.searchHistory)
+  const followedArtists = useLibrary((s) => s.followedArtists)
+  const toggleFollow = useLibrary((s) => s.toggleFollow)
+  const playQueue = usePlayer((s) => s.playQueue)
+  const toast = useUi((s) => s.toast)
   const pushSearch = useLibrary((s) => s.pushSearch)
   const clearHistory = useLibrary((s) => s.clearSearchHistory)
   const seq = useRef(0)
@@ -88,6 +95,28 @@ export default function SearchPage() {
   }, [tracks, query, settledQuery, nonce])
 
   const searching = !!query && (loading || settledQuery !== `${query}:${nonce}`)
+
+  // Top Artist card when the query actually matches an artist credit
+  // (e.g. "arijit" -> Arijit Singh), not for song-title searches.
+  const topArtist = useMemo(() => {
+    if (!query || searching || error || !tracks.length) return null
+    const q = query.toLowerCase().trim()
+    const words = q.split(/\s+/).filter(Boolean)
+    const matches = artists.filter((a) => {
+      const name = a.name.toLowerCase()
+      return (
+        name === q ||
+        name.startsWith(q) ||
+        name.includes(q) ||
+        words.every((w) => name.split(/\s+/).some((part) => part.startsWith(w)))
+      )
+    })
+    if (!matches.length) return null
+    return matches.sort((a, b) => {
+      const exact = (n: string) => (n.toLowerCase() === q ? 1 : 0)
+      return exact(b.name) - exact(a.name) || b.tracks.length - a.tracks.length
+    })[0]
+  }, [artists, query, searching, error, tracks.length])
 
   const submit = (value: string) => {
     setInput(value)
@@ -220,7 +249,63 @@ export default function SearchPage() {
             ) : !tracks.length ? (
               <EmptyState title="No results found" hint="Check the spelling or try another search." />
             ) : tab === 'songs' ? (
-              tracks.map((t, i) => <TrackRow key={t.id} track={t} queue={tracks} index={i} />)
+              <>
+                {topArtist && (
+                  <div className="mx-3 mb-5 flex flex-wrap items-center gap-5 rounded-[24px] border border-line bg-[linear-gradient(140deg,rgba(52,84,161,0.35),#20211f_70%)] p-5 md:p-6">
+                    <Link to={`/artist/${encodeURIComponent(topArtist.name)}`} aria-label={topArtist.name}>
+                      <ArtistAvatar name={topArtist.name} className="h-24 w-24 shadow-2xl shadow-black/60 ring-4 ring-ink/40 md:h-32 md:w-32" />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <p className="eyebrow">Top artist</p>
+                      <Link
+                        to={`/artist/${encodeURIComponent(topArtist.name)}`}
+                        className="mt-1.5 block truncate font-display text-[30px] font-semibold leading-none text-cream hover:underline md:text-[40px]"
+                      >
+                        {topArtist.name}
+                      </Link>
+                      <p className="mt-2 truncate text-[13px] text-silver">
+                        Artist · {topArtist.tracks.length} songs
+                        {topArtist.tracks[0] && ` · ${cleanTitle(topArtist.tracks[0].title)}`}
+                      </p>
+                      <div className="mt-4 flex flex-wrap gap-2.5">
+                        <button
+                          className="btn-primary flex min-h-[46px] items-center gap-2 rounded-full px-6 text-sm font-bold"
+                          onClick={() => void playQueue(topArtist.tracks.map((t) => ({ ...t, primaryArtist: topArtist.name })))}
+                        >
+                          <Play size={16} className="fill-current" /> Play
+                        </button>
+                        <button
+                          className={`flex min-h-[46px] items-center gap-2 rounded-full px-6 text-sm font-bold transition ${
+                            followedArtists.includes(topArtist.name)
+                              ? 'bg-cobalt text-cream'
+                              : 'border border-cream/25 bg-ink/40 text-cream hover:bg-ink/70'
+                          }`}
+                          aria-pressed={followedArtists.includes(topArtist.name)}
+                          onClick={() =>
+                            toast(
+                              toggleFollow(topArtist.name)
+                                ? `Following ${topArtist.name}`
+                                : `Unfollowed ${topArtist.name}`,
+                            )
+                          }
+                        >
+                          {followedArtists.includes(topArtist.name) ? <Check size={16} /> : <Plus size={16} />}
+                          {followedArtists.includes(topArtist.name) ? 'Following' : 'Follow'}
+                        </button>
+                        <Link
+                          to={`/artist/${encodeURIComponent(topArtist.name)}`}
+                          className="flex min-h-[46px] items-center rounded-full border border-line bg-panel px-6 text-sm font-bold text-cream transition hover:border-cobalt-bright"
+                        >
+                          View artist
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {tracks.map((t, i) => (
+                  <TrackRow key={t.id} track={t} queue={tracks} index={i} />
+                ))}
+              </>
             ) : tab === 'albums' ? (
               <div className="flex flex-wrap gap-4 px-3">
                 {albums.map((a) => (

@@ -1,6 +1,6 @@
-import { Heart, ListMusic, Play, Plus, Trash2 } from 'lucide-react'
+import { Heart, Play, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { AlbumCard } from '../components/cards/CollectionCards'
+import { AlbumCard, PlaylistCover } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
 import { ArtistAvatar } from '../components/common/ArtistAvatar'
 import { EmptyState, PageShell, RowScroller, Section } from '../components/common/ui'
@@ -36,17 +36,7 @@ export default function Library() {
           <div className="grid grid-cols-2 gap-4 px-5 sm:grid-cols-3 md:px-8 lg:grid-cols-4">
             {library.playlists.map((p) => (
               <Link key={p.id} to={`/playlist/${p.id}`} className="group">
-                <div className="card-art grid aspect-square grid-cols-2 overflow-hidden rounded-2xl bg-panel">
-                  {p.tracks.length ? (
-                    [...new Set(p.tracks.map((t) => t.artwork).filter(Boolean))]
-                      .slice(0, 4)
-                      .map((c) => <img key={c} src={c} alt="" loading="lazy" className="h-full w-full object-cover" />)
-                  ) : (
-                    <span className="col-span-2 grid place-items-center text-fog">
-                      <ListMusic size={40} />
-                    </span>
-                  )}
-                </div>
+                <PlaylistCover tracks={p.tracks} className="card-art rounded-2xl" />
                 <p className="mt-3 truncate text-[14px] font-semibold text-cream">{p.name}</p>
                 <p className="text-[13px] text-fog">
                   {p.tracks.length} {p.tracks.length === 1 ? 'song' : 'songs'}
