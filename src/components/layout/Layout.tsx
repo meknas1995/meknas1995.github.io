@@ -76,7 +76,11 @@ export function Layout() {
     <div className="flex h-dvh flex-col bg-ink text-cream">
       <div className="flex min-h-0 flex-1">
         {/* Desktop / tablet sidebar */}
-        <aside className="hidden w-[212px] flex-none flex-col border-r border-line bg-ink px-4 py-6 md:flex lg:w-[264px] lg:px-5">
+        <aside
+          className={`no-scrollbar hidden w-[212px] flex-none flex-col overflow-y-auto border-r border-line bg-ink px-4 pt-6 md:flex lg:w-[264px] lg:px-5 ${
+            hasPlayer ? 'pb-32' : 'pb-6'
+          }`}
+        >
           <Logo />
 
           <nav className="mt-10 space-y-1" aria-label="Main">
