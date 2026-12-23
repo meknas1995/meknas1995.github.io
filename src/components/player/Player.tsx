@@ -1,0 +1,472 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  ChevronDown, Heart, ListMusic, Loader2, Maximize2, Moon, Pause, Play,
+  Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Trash2, Volume2, VolumeX, X,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { engine } from '../../services/audio/engine'
+import { useLibrary } from '../../store/library'
+import { usePlayer } from '../../store/player'
+import { useUi } from '../../store/ui'
+import { cleanTitle, displayArtist, fmtTime } from '../../utils/format'
+import { EqBars } from '../common/ui'
+
+function useFill(value: number, max: number) {
+  return { '--fill': `${max > 0 ? Math.min(100, (value / max) * 100) : 0}%` } as React.CSSProperties
+}
+
+export function ShuffleButton({ large = false }: { large?: boolean }) {
+  const shuffle = usePlayer((s) => s.shuffle)
+  const toggleShuffle = usePlayer((s) => s.toggleShuffle)
+  const icon = large ? 23 : 19
+  return (
+      <button
+        className={`toggle-btn ${large ? 'lg' : ''}`}
+        data-active={shuffle}
+        aria-pressed={shuffle}
+        aria-label={shuffle ? 'Shuffle on' : 'Shuffle off'}
+        title={shuffle ? 'Shuffle on' : 'Shuffle off'}
+        onClick={toggleShuffle}
+      >
+        <Shuffle size={icon} strokeWidth={2.1} />
+      </button>
+  )
+}
+
+export function RepeatButton({ large = false }: { large?: boolean }) {
+  const repeat = usePlayer((s) => s.repeat)
+  const cycleRepeat = usePlayer((s) => s.cycleRepeat)
+  const icon = large ? 23 : 19
+  return (
+      <button
+        className={`toggle-btn ${large ? 'lg' : ''}`}
+        data-active={repeat !== 'off'}
+        aria-pressed={repeat !== 'off'}
+        aria-label={`Repeat ${repeat}`}
+        title={`Repeat ${repeat}`}
+        onClick={cycleRepeat}
+      >
+        {repeat === 'one' ? <Repeat1 size={icon} strokeWidth={2.1} /> : <Repeat size={icon} strokeWidth={2.1} />}
+        {repeat === 'one' && <span className="badge-one">1</span>}
+      </button>
+  )
+}
+
+function PlayButton({ large = false }: { large?: boolean }) {
+  const playing = usePlayer((s) => s.playing)
+  const buffering = usePlayer((s) => s.buffering)
+  const toggle = usePlayer((s) => s.toggle)
+  return (
+    <button
+      onClick={() => void toggle()}
+      aria-label={playing ? 'Pause' : 'Play'}
+      className={`grid flex-none place-items-center rounded-full bg-cream text-ink shadow-xl shadow-black/50 transition hover:scale-105 active:scale-95 ${
+        large ? 'h-[72px] w-[72px]' : 'h-11 w-11'
+      }`}
+    >
+      {buffering ? (
+        <Loader2 size={large ? 30 : 20} className="animate-spin" />
+      ) : playing ? (
+        <Pause size={large ? 30 : 20} className="fill-current" />
+      ) : (
+        <Play size={large ? 30 : 20} className="ml-1 fill-current" />
+      )}
+    </button>
+  )
+}
+
+function SeekBar({ compact = false }: { compact?: boolean }) {
+  const progress = usePlayer((s) => s.progress)
+  const duration = usePlayer((s) => s.duration)
+  const seek = usePlayer((s) => s.seek)
+  const [drag, setDrag] = useState<number | null>(null)
+  const value = drag ?? progress
+  return (
+    <div className="flex w-full items-center gap-2.5">
+      {!compact && <span className="w-10 text-right text-[11px] tabular-nums text-fog">{fmtTime(value)}</span>}
+      <input
+        type="range"
+        min={0}
+        max={duration || 0}
+        step={0.1}
+        value={Math.min(value, duration || 0)}
+        style={useFill(value, duration)}
+        aria-label="Seek"
+        className="min-w-0 flex-1"
+        onChange={(e) => setDrag(Number(e.target.value))}
+        onPointerUp={() => {
+          if (drag != null) seek(drag)
+          setDrag(null)
+        }}
+        onKeyUp={() => {
+          if (drag != null) seek(drag)
+          setDrag(null)
+        }}
+      />
+      {!compact && <span className="w-10 text-[11px] tabular-nums text-fog">{fmtTime(duration)}</span>}
+    </div>
+  )
+}
+
+function VolumeControl() {
+  const volume = usePlayer((s) => s.volume)
+  const muted = usePlayer((s) => s.muted)
+  const setVolume = usePlayer((s) => s.setVolume)
+  const toggleMute = usePlayer((s) => s.toggleMute)
+  return (
+    <div className="hidden items-center gap-1 lg:flex">
+      <button className="icon-btn h-10 w-10" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'}>
+        {muted || volume === 0 ? <VolumeX size={19} /> : <Volume2 size={19} />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={muted ? 0 : volume}
+        style={useFill(muted ? 0 : volume, 1)}
+        aria-label="Volume"
+        className="w-24"
+        onChange={(e) => setVolume(Number(e.target.value))}
+      />
+    </div>
+  )
+}
+
+function LikeButton({ size = 19 }: { size?: number }) {
+  const current = usePlayer((s) => s.current)
+  const library = useLibrary()
+  const toast = useUi((s) => s.toast)
+  if (!current) return null
+  const liked = library.isLiked(current)
+  return (
+    <button
+      className="icon-btn h-11 w-11"
+      aria-label={liked ? 'Unlike' : 'Like'}
+      aria-pressed={liked}
+      onClick={() => toast(library.toggleLike(current) ? 'Added to Liked Songs' : 'Removed from Liked Songs')}
+    >
+      <Heart size={size} className={liked ? 'fill-current text-cobalt-bright' : ''} />
+    </button>
+  )
+}
+
+export function PlayerBar() {
+  const current = usePlayer((s) => s.current)
+  const playing = usePlayer((s) => s.playing)
+  const progress = usePlayer((s) => s.progress)
+  const duration = usePlayer((s) => s.duration)
+  const next = usePlayer((s) => s.next)
+  const prev = usePlayer((s) => s.prev)
+  const setExpanded = usePlayer((s) => s.setExpanded)
+  const queueOpen = usePlayer((s) => s.queueOpen)
+  const setQueueOpen = usePlayer((s) => s.setQueueOpen)
+
+  if (!current) return null
+  const pct = duration > 0 ? (progress / duration) * 100 : 0
+
+  return (
+    <div className="fixed inset-x-0 bottom-[68px] z-50 px-2 md:bottom-0 md:px-0">
+      <div className="relative overflow-hidden rounded-2xl border border-line bg-panel/95 shadow-2xl shadow-black/70 backdrop-blur-xl md:rounded-none md:border-x-0 md:border-b-0">
+        <div className="absolute left-0 top-0 h-[3px] bg-cobalt-bright transition-[width] duration-300 md:hidden" style={{ width: `${pct}%` }} />
+        <div className="mx-auto flex max-w-[1600px] items-center gap-2 px-3 py-2.5 md:gap-4 md:px-5 md:py-3">
+          <button
+            className="flex min-w-0 flex-1 items-center gap-3 text-left md:max-w-[320px]"
+            onClick={() => setExpanded(true)}
+            aria-label="Expand player"
+          >
+            {current.artwork && (
+              <img src={current.artwork} alt="" className="h-12 w-12 flex-none rounded-xl object-cover md:h-14 md:w-14" />
+            )}
+            <span className="min-w-0">
+              <span className="block truncate text-[14px] font-semibold text-cream">
+                {cleanTitle(current.title)}
+              </span>
+              <span className="block truncate text-[12px] text-fog">{displayArtist(current.artist)}</span>
+            </span>
+            {playing && <span className="hidden sm:block"><EqBars /></span>}
+          </button>
+
+          <div className="flex flex-none items-center gap-1 md:flex-1 md:flex-col md:gap-1.5">
+            <div className="flex items-center gap-1 md:gap-2">
+              <span className="hidden md:contents"><ShuffleButton /></span>
+              <button className="icon-btn hidden h-11 w-11 sm:grid" onClick={() => void prev()} aria-label="Previous">
+                <SkipBack size={22} className="fill-current" />
+              </button>
+              <PlayButton />
+              <button className="icon-btn h-11 w-11" onClick={() => void next()} aria-label="Next">
+                <SkipForward size={22} className="fill-current" />
+              </button>
+              <span className="hidden md:contents"><RepeatButton /></span>
+              <span className="hidden md:contents">
+                <button
+                  className={`icon-btn h-11 w-11 ${queueOpen ? 'bg-cobalt/25 text-cobalt-bright' : ''}`}
+                  onClick={() => setQueueOpen(!queueOpen)}
+                  aria-label="Queue"
+                  aria-pressed={queueOpen}
+                >
+                  <ListMusic size={20} />
+                </button>
+              </span>
+            </div>
+            <div className="hidden w-full max-w-xl md:block">
+              <SeekBar />
+            </div>
+          </div>
+
+          <div className="hidden flex-none items-center gap-1 md:flex">
+            <LikeButton />
+            <VolumeControl />
+            <button className="icon-btn h-11 w-11" onClick={() => setExpanded(true)} aria-label="Full screen player">
+              <Maximize2 size={18} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Visualizer() {
+  const playing = usePlayer((s) => s.playing)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    if (!playing) return
+    const analyser = engine.getAnalyser()
+    let raf = 0
+    const draw = () => {
+      const canvas = canvasRef.current
+      if (canvas) {
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          const { width, height } = canvas
+          ctx.clearRect(0, 0, width, height)
+          const bars = 28
+          const data = new Uint8Array(analyser ? analyser.frequencyBinCount : 0)
+          if (analyser) analyser.getByteFrequencyData(data)
+          for (let i = 0; i < bars; i++) {
+            const v = analyser
+              ? data[Math.floor((i / bars) * data.length * 0.7)] / 255
+              : 0.25 + 0.55 * Math.abs(Math.sin(Date.now() / 420 + i * 0.7))
+            const h = Math.max(3, v * height)
+            ctx.fillStyle = i % 5 === 0 ? '#F2F0E9' : '#3454A1'
+            const w = width / bars
+            ctx.beginPath()
+            ctx.roundRect(i * w + 2, height - h, w - 4, h, 3)
+            ctx.fill()
+          }
+        }
+      }
+      raf = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => cancelAnimationFrame(raf)
+  }, [playing])
+
+  return <canvas ref={canvasRef} width={560} height={56} className="h-12 w-full max-w-md" aria-hidden="true" />
+}
+
+export function FullPlayer() {
+  const expanded = usePlayer((s) => s.expanded)
+  const setExpanded = usePlayer((s) => s.setExpanded)
+  const current = usePlayer((s) => s.current)
+  const next = usePlayer((s) => s.next)
+  const prev = usePlayer((s) => s.prev)
+  const setQueueOpen = usePlayer((s) => s.setQueueOpen)
+  const sleepEndsAt = usePlayer((s) => s.sleepEndsAt)
+  const setSleepTimer = usePlayer((s) => s.setSleepTimer)
+  const [sleepOpen, setSleepOpen] = useState(false)
+
+  return (
+    <AnimatePresence>
+      {expanded && current && (
+        <motion.div
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={{ type: 'spring', damping: 32, stiffness: 260 }}
+          className="fixed inset-0 z-[80] overflow-y-auto bg-ink"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Now playing"
+        >
+          {current.artwork && (
+            <img
+              src={current.artwork}
+              alt=""
+              className="pointer-events-none fixed inset-0 h-full w-full scale-125 object-cover opacity-30 blur-3xl"
+            />
+          )}
+          <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-ink/40 via-ink/70 to-ink" />
+          <div className="relative mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-10 pt-5">
+            <div className="flex items-center justify-between">
+              <button className="icon-btn h-11 w-11" onClick={() => setExpanded(false)} aria-label="Close player">
+                <ChevronDown size={24} />
+              </button>
+              <p className="eyebrow">Now Playing</p>
+              <div className="relative">
+                <button
+                  className={`icon-btn h-11 w-11 ${sleepEndsAt ? 'text-cobalt-bright' : ''}`}
+                  onClick={() => setSleepOpen((v) => !v)}
+                  aria-label="Sleep timer"
+                >
+                  <Moon size={20} />
+                </button>
+                {sleepOpen && (
+                  <div className="absolute right-0 top-full z-10 mt-1 w-44 rounded-2xl border border-line bg-panel2 p-1.5 shadow-2xl">
+                    {[5, 15, 30, 60].map((m) => (
+                      <button
+                        key={m}
+                        className="block min-h-[44px] w-full rounded-lg px-3 text-left text-sm font-medium text-cream hover:bg-white/[0.06]"
+                        onClick={() => { setSleepTimer(m); setSleepOpen(false) }}
+                      >
+                        {m} minutes
+                      </button>
+                    ))}
+                    <button
+                      className="block min-h-[44px] w-full rounded-lg px-3 text-left text-sm font-medium text-cream hover:bg-white/[0.06]"
+                      onClick={() => { setSleepTimer(null); setSleepOpen(false) }}
+                    >
+                      Off
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <motion.img
+              key={current.id}
+              initial={{ opacity: 0, scale: 0.94, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              src={current.artwork}
+              alt=""
+              className="mx-auto mt-6 aspect-square w-full max-w-[420px] rounded-[28px] object-cover shadow-2xl shadow-black/80"
+            />
+
+            <div className="mt-7 flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="font-display text-[30px] font-semibold leading-tight text-cream">
+                  {cleanTitle(current.title)}
+                </h2>
+                <p className="mt-1 truncate text-[15px] text-silver">{displayArtist(current.artist)}</p>
+              </div>
+              <LikeButton size={23} />
+            </div>
+
+            <div className="mt-4 flex justify-center"><Visualizer /></div>
+
+            <div className="mt-2">
+              <SeekBar />
+            </div>
+
+            <div className="mt-4 flex items-center justify-between">
+              <ShuffleButton large />
+              <button className="icon-btn h-14 w-14" onClick={() => void prev()} aria-label="Previous">
+                <SkipBack size={30} className="fill-current" />
+              </button>
+              <PlayButton large />
+              <button className="icon-btn h-14 w-14" onClick={() => void next()} aria-label="Next">
+                <SkipForward size={30} className="fill-current" />
+              </button>
+              <RepeatButton large />
+              <button
+                className="icon-btn h-[52px] w-[52px]"
+                onClick={() => setQueueOpen(true)}
+                aria-label="Queue"
+              >
+                <ListMusic size={23} />
+              </button>
+            </div>
+            <p className="mt-6 text-center text-[11px] tracking-[0.3em] text-fog">
+              VIBEIFY · 320 KBPS
+            </p>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+export function QueueDrawer() {
+  const open = usePlayer((s) => s.queueOpen)
+  const setOpen = usePlayer((s) => s.setQueueOpen)
+  const queue = usePlayer((s) => s.queue)
+  const index = usePlayer((s) => s.index)
+  const jumpTo = usePlayer((s) => s.jumpTo)
+  const removeFromQueue = usePlayer((s) => s.removeFromQueue)
+  const reorderQueue = usePlayer((s) => s.reorderQueue)
+  const dragFrom = useRef<number | null>(null)
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[85] bg-black/60 backdrop-blur-sm"
+            onClick={() => setOpen(false)}
+          />
+          <motion.aside
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', damping: 32, stiffness: 300 }}
+            className="fixed bottom-0 right-0 top-0 z-[86] flex w-full max-w-sm flex-col border-l border-line bg-panel"
+            aria-label="Queue"
+          >
+            <div className="flex items-center justify-between px-5 py-4">
+              <div>
+                <p className="eyebrow">Up Next</p>
+                <h3 className="font-display text-[22px] font-semibold text-cream">Queue</h3>
+              </div>
+              <button className="icon-btn h-11 w-11" onClick={() => setOpen(false)} aria-label="Close queue">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-3 pb-6">
+              {!queue.length && <p className="px-2 py-8 text-center text-sm text-fog">Queue is empty. Play something.</p>}
+              {queue.map((t, i) => (
+                <div
+                  key={`${t.id}-${i}`}
+                  draggable
+                  onDragStart={() => { dragFrom.current = i }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragFrom.current != null && dragFrom.current !== i) {
+                      reorderQueue(dragFrom.current, i)
+                    }
+                    dragFrom.current = null
+                  }}
+                  className={`flex cursor-grab items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.04] active:cursor-grabbing ${
+                    i === index ? 'bg-cobalt/[0.16]' : ''
+                  }`}
+                >
+                  <button onClick={() => void jumpTo(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    {t.artwork && <img src={t.artwork} alt="" loading="lazy" className="h-11 w-11 flex-none rounded-lg object-cover" />}
+                    <span className="min-w-0">
+                      <span className={`block truncate text-[13px] font-semibold ${i === index ? 'text-cobalt-bright' : 'text-cream'}`}>
+                        {cleanTitle(t.title)}
+                      </span>
+                      <span className="block truncate text-[12px] text-fog">{displayArtist(t.artist)}</span>
+                    </span>
+                    {i === index && <EqBars />}
+                  </button>
+                  <span className="text-[12px] tabular-nums text-fog">{fmtTime(t.duration)}</span>
+                  {i !== index && (
+                    <button className="icon-btn h-10 w-10" onClick={() => removeFromQueue(i)} aria-label="Remove from queue">
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
+  )
+}
