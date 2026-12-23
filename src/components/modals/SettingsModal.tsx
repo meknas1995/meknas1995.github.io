@@ -1,0 +1,249 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { Download, Gauge, Radio, Timer, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { usePwa } from '../../services/pwa'
+import { SPEEDS, useSettings } from '../../store/settings'
+import { useStats } from '../../store/stats'
+import { useUi } from '../../store/ui'
+import { ConfirmModal } from './Modals'
+
+function Toggle({
+  checked, onChange, label,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  label: string
+}) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-8 w-[52px] flex-none rounded-full transition-colors duration-300 ${
+        checked ? 'bg-cobalt' : 'bg-line'
+      }`}
+    >
+      <span
+        className={`absolute top-1 h-6 w-6 rounded-full bg-cream shadow transition-all duration-300 ${
+          checked ? 'left-[24px]' : 'left-1'
+        }`}
+      />
+    </button>
+  )
+}
+
+function Row({
+  icon: Icon, title, hint, children,
+}: {
+  icon: typeof Radio
+  title: string
+  hint: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-4 rounded-2xl border border-line bg-ink/60 px-4 py-4">
+      <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-cobalt/[0.18] text-cobalt-bright">
+        <Icon size={19} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-semibold text-cream">{title}</span>
+        <span className="block text-[12px] leading-relaxed text-fog">{hint}</span>
+      </span>
+      {children}
+    </div>
+  )
+}
+
+export function SettingsModal() {
+  const open = useUi((s) => s.settingsOpen)
+  const setOpen = useUi((s) => s.setSettingsOpen)
+  const toast = useUi((s) => s.toast)
+  const settings = useSettings()
+  const installEvent = usePwa((s) => s.installEvent)
+  const installed = usePwa((s) => s.installed)
+  const promptInstall = usePwa((s) => s.promptInstall)
+  const [confirmClear, setConfirmClear] = useState(false)
+
+  const clearData = async () => {
+    try {
+      const keys = Object.keys(localStorage).filter((k) => k.startsWith('vibeify-'))
+      keys.forEach((k) => localStorage.removeItem(k))
+      if ('caches' in window) {
+        const names = await caches.keys()
+        await Promise.all(names.map((n) => caches.delete(n)))
+      }
+    } catch {
+      /* still reload */
+    }
+    useStats.getState().reset()
+    window.location.reload()
+  }
+
+  return (
+    <>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[90] grid place-items-end bg-black/70 backdrop-blur-sm sm:place-items-center"
+            onClick={() => setOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settings"
+          >
+            <motion.div
+              initial={{ y: 40, opacity: 0, scale: 0.98 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: 30, opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-panel p-6 sm:rounded-3xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-1 flex items-center justify-between">
+                <div>
+                  <p className="eyebrow">VIBEIFY</p>
+                  <h3 className="mt-1 font-display text-[24px] font-semibold text-cream">Settings</h3>
+                </div>
+                <button className="icon-btn h-10 w-10" onClick={() => setOpen(false)} aria-label="Close settings">
+                  <X size={19} />
+                </button>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                <Row
+                  icon={Radio}
+                  title="Autoplay similar"
+                  hint="When your queue ends, keep playing songs like the last one."
+                >
+                  <Toggle
+                    label="Autoplay similar"
+                    checked={settings.autoplaySimilar}
+                    onChange={(v) => {
+                      settings.setAutoplaySimilar(v)
+                      toast(v ? 'Autoplay similar on' : 'Autoplay similar off')
+                    }}
+                  />
+                </Row>
+
+                <div className="rounded-2xl border border-line bg-ink/60 px-4 py-4">
+                  <div className="flex items-center gap-4">
+                    <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-cobalt/[0.18] text-cobalt-bright">
+                      <Timer size={19} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold text-cream">Crossfade</span>
+                      <span className="block text-[12px] leading-relaxed text-fog">
+                        Smooth volume fade between songs.
+                      </span>
+                    </span>
+                    <span className="flex-none rounded-full bg-cobalt/[0.2] px-3 py-1 text-[12px] font-bold text-cream">
+                      {settings.crossfadeSec === 0 ? 'Off' : `${settings.crossfadeSec}s`}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={8}
+                    step={1}
+                    value={settings.crossfadeSec}
+                    aria-label="Crossfade seconds"
+                    className="mt-4 w-full"
+                    style={{ '--fill': `${(settings.crossfadeSec / 8) * 100}%` } as React.CSSProperties}
+                    onChange={(e) => settings.setCrossfadeSec(Number(e.target.value))}
+                  />
+                  <div className="mt-1.5 flex justify-between text-[11px] font-medium text-fog">
+                    <span>Off</span><span>4s</span><span>8s</span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-line bg-ink/60 px-4 py-4">
+                  <div className="flex items-center gap-4">
+                    <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-cobalt/[0.18] text-cobalt-bright">
+                      <Gauge size={19} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold text-cream">Playback speed</span>
+                      <span className="block text-[12px] leading-relaxed text-fog">
+                        Pitch stays natural at every speed.
+                      </span>
+                    </span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="Playback speed">
+                    {SPEEDS.map((rate) => (
+                      <button
+                        key={rate}
+                        role="radio"
+                        aria-checked={settings.speed === rate}
+                        onClick={() => settings.setSpeed(rate)}
+                        className={`min-h-[44px] rounded-xl text-[13px] font-bold transition active:scale-95 ${
+                          settings.speed === rate
+                            ? 'bg-cobalt text-cream shadow-lg shadow-cobalt/40'
+                            : 'border border-line bg-panel text-fog hover:text-cream'
+                        }`}
+                      >
+                        {rate}×
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {!installed && (
+                  <Row
+                    icon={Download}
+                    title="Install VIBEIFY"
+                    hint={
+                      installEvent
+                        ? 'Add it to your home screen — opens like an app.'
+                        : 'Use your browser menu → “Add to Home Screen”.'
+                    }
+                  >
+                    {installEvent ? (
+                      <button
+                        className="btn-cobalt flex-none rounded-full px-5 py-2.5 text-sm font-bold"
+                        onClick={() => void promptInstall()}
+                      >
+                        Install
+                      </button>
+                    ) : (
+                      <span className="flex-none text-[12px] font-semibold text-fog">PWA ready</span>
+                    )}
+                  </Row>
+                )}
+
+                <button
+                  onClick={() => setConfirmClear(true)}
+                  className="flex min-h-[56px] w-full items-center gap-4 rounded-2xl border border-line bg-ink/60 px-4 py-4 text-left transition hover:border-[#b3402f]"
+                >
+                  <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-[#b3402f]/15 text-[#e08a7a]">
+                    <Trash2 size={19} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-semibold text-cream">Clear cache & data</span>
+                    <span className="block text-[12px] leading-relaxed text-fog">
+                      Removes library, stats, settings and cached files on this device.
+                    </span>
+                  </span>
+                </button>
+              </div>
+
+              <p className="mt-6 text-center text-[11px] font-semibold tracking-[0.28em] text-fog/70">
+                VIBEIFY · FEEL THE MUSIC
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <ConfirmModal
+        open={confirmClear}
+        title="Clear everything?"
+        message="Your library, playlists, liked songs, stats and settings on this device will be removed. This cannot be undone."
+        confirmLabel="Clear data"
+        onConfirm={() => void clearData()}
+        onClose={() => setConfirmClear(false)}
+      />
+    </>
+  )
+}
