@@ -1,18 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '../components/layout/Layout'
+import { routeLoaders } from './routes'
 
-const loaders = {
-  Home: () => import('../pages/Home'),
-  Explore: () => import('../pages/Explore'),
-  SearchPage: () => import('../pages/Search'),
-  Vibe: () => import('../pages/Vibe'),
-  Collection: () => import('../pages/Collection'),
-  AlbumPage: () => import('../pages/Album'),
-  ArtistPage: () => import('../pages/Artist'),
-  Library: () => import('../pages/Library'),
-  PlaylistPage: () => import('../pages/Playlist'),
-}
+const loaders = routeLoaders
 const Home = lazy(loaders.Home)
 const Explore = lazy(loaders.Explore)
 const SearchPage = lazy(loaders.SearchPage)
