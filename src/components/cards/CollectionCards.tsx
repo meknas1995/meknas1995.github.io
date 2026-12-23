@@ -3,15 +3,22 @@ import { Link } from 'react-router-dom'
 import type { Album, Artist, Track } from '../../types'
 import { usePlayer } from '../../store/player'
 import { ArtistAvatar } from '../common/ArtistAvatar'
+import { Artwork } from '../common/Artwork'
+import { prefetchAlbum, prefetchArtist } from './TrackCard'
 
 export function AlbumCard({ album }: { album: Album }) {
   const player = usePlayer()
   return (
     <article className="group w-[160px] flex-none snap-start md:w-[190px]">
       <div className="card-art relative aspect-square overflow-hidden rounded-2xl bg-panel">
-        <Link to={`/album/${encodeURIComponent(album.title)}`} aria-label={album.title}>
+        <Link
+          to={`/album/${encodeURIComponent(album.title)}`}
+          aria-label={album.title}
+          onMouseEnter={() => prefetchAlbum(album.title)}
+          onFocus={() => prefetchAlbum(album.title)}
+        >
           {album.artwork ? (
-            <img src={album.artwork} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]" />
+            <Artwork src={album.artwork} className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]" />
           ) : (
             <div className="grid h-full place-items-center font-display text-4xl text-fog">V</div>
           )}
@@ -34,7 +41,7 @@ export function AlbumCard({ album }: { album: Album }) {
 
 export function ArtistCard({ artist }: { artist: Artist }) {
   return (
-    <Link to={`/artist/${encodeURIComponent(artist.name)}`} className="group w-[140px] flex-none snap-start text-center md:w-[160px]">
+    <Link to={`/artist/${encodeURIComponent(artist.name)}`} onMouseEnter={() => prefetchArtist(artist.name)} onFocus={() => prefetchArtist(artist.name)} className="group w-[140px] flex-none snap-start text-center md:w-[160px]">
       <ArtistAvatar
         name={artist.name}
         className="card-art mx-auto aspect-square w-full"
@@ -92,11 +99,9 @@ export function PlaylistCover({
     <div className={`grid aspect-square overflow-hidden bg-panel ${layout} ${className}`}>
       {covers.length ? (
         covers.map((c, i) => (
-          <img
+          <Artwork
             key={c}
             src={c}
-            alt=""
-            loading="lazy"
             className={`h-full min-h-0 w-full object-cover ${
               covers.length === 3 && i === 0 ? 'row-span-2' : ''
             }`}

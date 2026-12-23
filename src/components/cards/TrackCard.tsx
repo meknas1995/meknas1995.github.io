@@ -1,12 +1,23 @@
-import { Disc3, Heart, ListPlus, Mic2, MoreHorizontal, Play, Plus, Share2, SkipForward } from 'lucide-react'
+import { Disc3, Download, Heart, ListPlus, Mic2, MoreHorizontal, Play, Plus, Radio, Share2, SkipForward } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Track } from '../../types'
+import { downloadTrack } from '../../services/download'
+import { searchRich } from '../../services/api/saavn'
 import { albumTitleOf, cleanTitle, creditLine, fmtTime, leadArtist } from '../../utils/format'
 import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
 import { useUi } from '../../store/ui'
+import { Artwork } from '../common/Artwork'
 import { EqBars } from '../common/ui'
+
+/** Warm the API cache so artist/album pages open instantly on click. */
+export const prefetchArtist = (name: string) => {
+  void searchRich(name, 18).catch(() => {})
+}
+export const prefetchAlbum = (title: string) => {
+  void searchRich(title, 18).catch(() => {})
+}
 
 export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
   const [open, setOpen] = useState(false)
@@ -44,7 +55,7 @@ export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
           e.stopPropagation()
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
           // Open upward normally; downward when too close to the top.
-          setPos({ x: r.right, y: r.top < 460 ? r.bottom : r.top, up: r.top >= 460 })
+          setPos({ x: r.right, y: r.top < 560 ? r.bottom : r.top, up: r.top >= 560 })
           setOpen((v) => !v)
         }}
       >
@@ -79,6 +90,26 @@ export function TrackMenu({ track, queue }: { track: Track; queue?: Track[] }) {
           >
             <Heart size={16} className={library.isLiked(track) ? 'fill-current text-cobalt-bright' : ''} />
             {library.isLiked(track) ? 'Unlike' : 'Like'}
+          </button>
+          <button
+            className={item}
+            onClick={() => { setOpen(false); void player.startRadio(track) }}
+          >
+            <Radio size={16} /> Start radio
+          </button>
+          <button
+            className={item}
+            onClick={() => {
+              setOpen(false)
+              ui.toast('Downloading…')
+              downloadTrack(track, (pct) => {
+                if (pct != null && pct % 25 === 0 && pct > 0 && pct < 100) ui.toast(`Downloading… ${pct}%`)
+              })
+                .then((r) => ui.toast(r === 'saved' ? 'Downloaded' : 'Opened stream in a new tab'))
+                .catch(() => ui.toast('Download failed. Try again.'))
+            }}
+          >
+            <Download size={16} /> Download
           </button>
           <div className="mx-2 my-1 border-t border-line" />
           <button
@@ -132,10 +163,8 @@ export function TrackCard({ track, queue }: { track: Track; queue?: Track[] }) {
     <article className="group w-[160px] flex-none snap-start md:w-[190px]">
       <div className="card-art relative aspect-square overflow-hidden rounded-2xl bg-panel">
         {track.artwork ? (
-          <img
+          <Artwork
             src={track.artwork}
-            alt=""
-            loading="lazy"
             className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]"
           />
         ) : (
@@ -164,6 +193,8 @@ export function TrackCard({ track, queue }: { track: Track; queue?: Track[] }) {
           </button>
           <Link
             to={`/artist/${encodeURIComponent(leadArtist(track))}`}
+            onMouseEnter={() => prefetchArtist(leadArtist(track))}
+            onFocus={() => prefetchArtist(leadArtist(track))}
             className="block truncate text-[13px] text-fog transition hover:text-cream"
           >
             {creditLine(track)}
@@ -202,7 +233,7 @@ export function TrackRow({
         className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-panel"
         aria-label={`Play ${track.title}`}
       >
-        {track.artwork && <img src={track.artwork} alt="" loading="lazy" className="h-full w-full object-cover" />}
+        {track.artwork && <Artwork src={track.artwork} className="h-full w-full object-cover" />}
         <span className="absolute inset-0 grid place-items-center bg-black/45 opacity-0 transition group-hover:opacity-100">
           <Play size={17} className="fill-current text-cream" />
         </span>
@@ -216,6 +247,8 @@ export function TrackRow({
         </button>
         <Link
           to={`/artist/${encodeURIComponent(leadArtist(track))}`}
+          onMouseEnter={() => prefetchArtist(leadArtist(track))}
+          onFocus={() => prefetchArtist(leadArtist(track))}
           className="block truncate text-[13px] text-fog hover:text-cream"
         >
           {creditLine(track)}
