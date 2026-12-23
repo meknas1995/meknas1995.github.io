@@ -317,7 +317,7 @@ export function FullPlayer() {
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 32, stiffness: 260 }}
-          className="fixed inset-0 z-[80] overflow-y-auto bg-ink"
+          className={`fixed inset-0 z-[80] bg-ink ${lyricsOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}
           role="dialog"
           aria-modal="true"
           aria-label="Now playing"
@@ -331,8 +331,8 @@ export function FullPlayer() {
           )}
           <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-ink/40 via-ink/70 to-ink" />
           <div
-            className={`relative z-10 mx-auto flex min-h-[100dvh] w-full flex-col px-6 pb-6 pt-4 transition-[max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pb-10 sm:pt-5 ${
-              lyricsOpen ? 'max-w-6xl' : 'max-w-2xl'
+            className={`relative z-10 mx-auto flex w-full flex-col px-6 pb-6 pt-4 transition-[max-width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:pb-10 sm:pt-5 ${
+              lyricsOpen ? 'h-[100dvh] max-h-[100dvh] max-w-6xl overflow-hidden' : 'min-h-[100dvh] max-w-2xl'
             }`}
           >
             <div className="flex items-center justify-between">
@@ -439,7 +439,7 @@ export function FullPlayer() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, transition: { duration: 0.18 } }}
                   transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex min-h-0 flex-col pt-2 [grid-area:lyrics] md:pt-6"
+                  className="flex min-h-0 flex-col overflow-hidden pt-2 [grid-area:lyrics] md:pt-6"
                 >
                   <LyricsPanel track={current} />
                 </motion.div>

@@ -19,7 +19,7 @@ import { cleanTitle } from '../../utils/format'
  */
 
 const LEAD = 0.1 // highlight a hair early so it feels locked to the vocal
-const HOLD_MS = 3500 // manual-scroll hold before auto-scroll resumes
+const HOLD_MS = 2500 // manual-scroll hold before auto-scroll resumes
 const SCROLL_MS = 620
 
 const reducedMotion = () =>
@@ -90,6 +90,7 @@ export function LyricsPanel({ track }: { track: Track }) {
   const animRef = useRef(0)
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const positionedRef = useRef(false)
+  const programmaticRef = useRef(false) // our own scroll must not trigger manual-hold
 
   // Load (or reuse in-flight prefetch). Keyed by track id via parent `key`,
   // but stay correct if the track prop ever changes in place.
@@ -128,8 +129,19 @@ export function LyricsPanel({ track }: { track: Track }) {
         line.offsetTop + line.offsetHeight / 2 - box.clientHeight * 0.4,
       )
       cancelScrollAnim()
+      programmaticRef.current = true
+      const done = () => {
+        // Fallback: if custom animation didn't land (browser quirk), force it.
+        if (Math.abs(box.scrollTop - target) > 4) {
+          box.scrollTo({ top: target, behavior: instant || reducedMotion() ? 'auto' : 'smooth' })
+        }
+        setTimeout(() => {
+          programmaticRef.current = false
+        }, 80)
+      }
       if (instant || reducedMotion() || Math.abs(box.scrollTop - target) < 2) {
         box.scrollTop = target
+        done()
         return
       }
       const from = box.scrollTop
@@ -141,7 +153,10 @@ export function LyricsPanel({ track }: { track: Track }) {
         const eased = 1 - Math.pow(1 - p, 5)
         box.scrollTop = from + delta * eased
         if (p < 1) animRef.current = requestAnimationFrame(step)
-        else animRef.current = 0
+        else {
+          animRef.current = 0
+          done()
+        }
       }
       animRef.current = requestAnimationFrame(step)
     },
@@ -178,6 +193,19 @@ export function LyricsPanel({ track }: { track: Track }) {
         wordRef.current = word
         setActiveWord(word)
       }
+      // Safety net: if active line drifted far from anchor (resize, panel
+      // reopen, missed scroll) and user isn't holding, glide back.
+      if (idx >= 0 && !animRef.current && Date.now() >= holdUntilRef.current) {
+        const box = listRef.current
+        const line = lineRefs.current[idx]
+        if (box && line && box.scrollHeight > box.clientHeight + 4) {
+          const target = line.offsetTop + line.offsetHeight / 2 - box.clientHeight * 0.4
+          if (Math.abs(box.scrollTop - target) > box.clientHeight * 0.35) {
+            scrollToLine(idx, !positionedRef.current)
+            positionedRef.current = true
+          }
+        }
+      }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -200,20 +228,22 @@ export function LyricsPanel({ track }: { track: Track }) {
     const box = listRef.current
     if (!box || !synced) return
     const onUserScroll = () => {
+      if (programmaticRef.current) return // auto-scroll itself, not the user
       holdUntilRef.current = Date.now() + HOLD_MS
       cancelScrollAnim()
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current)
       resumeTimerRef.current = setTimeout(() => {
+        holdUntilRef.current = 0
         if (activeRef.current >= 0) scrollToLine(activeRef.current)
       }, HOLD_MS + 60)
     }
+    // Real user scroll only: wheel / touch-drag. NOT pointerdown (a tap on a
+    // line must seek + auto-scroll, not hold), NOT scroll (programmatic fires it).
     box.addEventListener('wheel', onUserScroll, { passive: true })
     box.addEventListener('touchmove', onUserScroll, { passive: true })
-    box.addEventListener('pointerdown', onUserScroll, { passive: true })
     return () => {
       box.removeEventListener('wheel', onUserScroll)
       box.removeEventListener('touchmove', onUserScroll)
-      box.removeEventListener('pointerdown', onUserScroll)
       if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current)
       cancelScrollAnim()
     }
@@ -279,7 +309,7 @@ export function LyricsPanel({ track }: { track: Track }) {
     return (
       <div
         ref={listRef}
-        className="no-scrollbar relative h-full min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 [mask-image:linear-gradient(to_bottom,transparent,black_14%,black_86%,transparent)]"
+        className="no-scrollbar relative h-full min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-1 [-webkit-overflow-scrolling:touch] [mask-image:linear-gradient(to_bottom,transparent,black_14%,black_86%,transparent)]"
         aria-label="Synced lyrics"
       >
         {/* Spacers let the first/last lines reach the 40% anchor point. */}
@@ -315,16 +345,18 @@ export function LyricsPanel({ track }: { track: Track }) {
                     <span
                       key={k}
                       onClick={(e) => onTapWord(e, timing, i, k)}
-                      className={`mr-[0.28em] inline-block origin-bottom transition-[opacity,transform,color,text-shadow] duration-200 ease-out last:mr-0 ${
+                      className={`mr-[0.28em] inline-block origin-bottom rounded-lg transition-[opacity,transform,color,text-shadow,background-color,box-shadow] duration-[180ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] last:mr-0 ${
                         state === 'now'
-                          ? 'text-white [text-shadow:0_0_16px_rgba(74,111,196,0.95),0_0_40px_rgba(52,84,161,0.75)]'
+                          ? 'bg-gradient-to-r from-[#3454A1] to-[#4A6FC4] px-[0.22em] font-extrabold text-white shadow-[0_0_24px_rgba(74,111,196,0.9),0_0_56px_rgba(52,84,161,0.65)] [text-shadow:0_0_18px_rgba(255,255,255,0.9),0_0_42px_rgba(74,111,196,1)]'
                           : state === 'sung'
-                            ? 'text-cream/90'
-                            : 'text-cream/40'
+                            ? 'text-cream/85'
+                            : 'text-cream/35'
                       }`}
                       style={{
                         transform:
-                          state === 'now' && !reducedMotion() ? 'scale(1.07) translateY(-1px)' : 'scale(1)',
+                          state === 'now' && !reducedMotion()
+                            ? 'scale(1.18) translateY(-2px)'
+                            : 'scale(1)',
                       }}
                     >
                       {timing.word}
