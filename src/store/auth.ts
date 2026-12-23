@@ -8,6 +8,7 @@ export interface AuthUser {
   uid: string
   email: string
   displayName: string
+  photoURL: string | null
 }
 
 interface AuthState {
@@ -15,7 +16,9 @@ interface AuthState {
   /** true until Firebase reports the initial auth state */
   loading: boolean
   busy: boolean
+  googleBusy: boolean
   init: () => void
+  signInWithGoogle: () => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
   logout: () => Promise<void>
@@ -25,6 +28,7 @@ const toAuthUser = (u: User): AuthUser => ({
   uid: u.uid,
   email: u.email ?? '',
   displayName: u.displayName || u.email?.split('@')[0] || 'Listener',
+  photoURL: u.photoURL ?? null,
 })
 
 /** Turn Firebase auth error codes into messages a human can act on. */
@@ -32,7 +36,19 @@ export function friendlyAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? ''
   switch (code) {
     case 'auth/operation-not-allowed':
-      return 'Email/password login is not enabled yet. Enable it in Firebase console \u2192 Authentication \u2192 Sign-in method.'
+      return 'This sign-in method is not enabled yet. Enable Google (and Email/Password) in Firebase console \u2192 Authentication \u2192 Sign-in method.'
+    case 'auth/popup-closed-by-user':
+      return 'Google sign-in was cancelled \u2014 the popup was closed before finishing.'
+    case 'auth/cancelled-popup-request':
+      return 'Google sign-in was cancelled. Please try again.'
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google popup. Allow popups for this site, or try again \u2014 we will redirect you instead.'
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method. Log in with email/password instead.'
+    case 'auth/credential-already-in-use':
+      return 'This Google account is already linked to another VIBEIFY account.'
+    case 'auth/user-disabled':
+      return 'This account has been disabled.'
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
@@ -48,7 +64,7 @@ export function friendlyAuthError(err: unknown): string {
     case 'auth/network-request-failed':
       return 'Network error \u2014 check your connection and try again.'
     case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase. Add it in Authentication \u2192 Settings \u2192 Authorized domains.'
+      return 'This domain is not authorized in Firebase. Add rishabh951932.github.io in Authentication \u2192 Settings \u2192 Authorized domains, and enable the Google provider in Sign-in method.'
     default:
       return 'Something went wrong. Please try again.'
   }
@@ -60,6 +76,7 @@ export const useAuth = create<AuthState>((set) => ({
   user: null,
   loading: true,
   busy: false,
+  googleBusy: false,
 
   init: () => {
     if (initialized) return
@@ -68,10 +85,19 @@ export const useAuth = create<AuthState>((set) => ({
     setSyncErrorHandler((message) => useUi.getState().toast(message))
     void (async () => {
       try {
-        const [{ auth }, { onAuthStateChanged }] = await Promise.all([
-          loadFirebase(),
-          import('firebase/auth'),
-        ])
+        const [{ auth }, { getRedirectResult, onAuthStateChanged }] =
+          await Promise.all([loadFirebase(), import('firebase/auth')])
+        // Complete a Google sign-in that fell back to redirect (popup blocked).
+        try {
+          const result = await getRedirectResult(auth)
+          if (result?.user) {
+            useUi
+              .getState()
+              .toast('Welcome to VIBEIFY \u2014 your library now syncs to the cloud')
+          }
+        } catch (err) {
+          useUi.getState().toast(friendlyAuthError(err))
+        }
         onAuthStateChanged(auth, (fbUser) => {
           if (fbUser) {
             set({ user: toAuthUser(fbUser), loading: false })
@@ -87,6 +113,35 @@ export const useAuth = create<AuthState>((set) => ({
         set({ user: null, loading: false })
       }
     })()
+  },
+
+  /**
+   * Google login AND sign-up in one: first time creates the account.
+   * Popup first; if the browser blocks it, fall back to redirect
+   * (completed by getRedirectResult in init on return).
+   */
+  signInWithGoogle: async () => {
+    set({ googleBusy: true })
+    try {
+      const [
+        { auth },
+        { GoogleAuthProvider, signInWithPopup, signInWithRedirect },
+      ] = await Promise.all([loadFirebase(), import('firebase/auth')])
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      try {
+        await signInWithPopup(auth, provider)
+      } catch (err) {
+        const code = (err as { code?: string })?.code ?? ''
+        if (code === 'auth/popup-blocked') {
+          await signInWithRedirect(auth, provider)
+          return
+        }
+        throw err
+      }
+    } finally {
+      set({ googleBusy: false })
+    }
   },
 
   signIn: async (email, password) => {
