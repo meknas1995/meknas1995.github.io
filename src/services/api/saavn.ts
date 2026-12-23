@@ -1,5 +1,5 @@
 import type { Track } from '../../types'
-import { dedupe, dedupeTitles, rankTracks } from '../../utils/format'
+import { albumTitleOf, dedupe, dedupeTitles, hiResArtwork, rankTracks } from '../../utils/format'
 
 /**
  * VIBEIFY API service.
@@ -44,16 +44,39 @@ async function fetchJSON(url: string, signal?: AbortSignal, timeoutMs = 8000): P
   }
 }
 
-const normalize = (raw: RawTrack[]): Track[] =>
-  raw
+const normalize = (raw: RawTrack[]): Track[] => {
+  const tracks = raw
     .filter((t) => t && t.id && t.title)
     .map((t) => ({
       id: String(t.id),
       title: t.title,
       artist: t.artist || 'Unknown artist',
       duration: Number(t.duration) || 0,
-      artwork: t.artworkURL || t.albumArtworkURL || '',
+      artwork: hiResArtwork(t.artworkURL || t.albumArtworkURL || '') || '',
+      albumArtwork: hiResArtwork(t.albumArtworkURL || '') || undefined,
     }))
+  // Catalog quirk: unrelated tracks often share one generic poster.
+  // When the same artwork repeats across different albums but a track
+  // has a distinct album cover, prefer the album cover for that row.
+  const counts = new Map<string, number>()
+  for (const t of tracks) if (t.artwork) counts.set(t.artwork, (counts.get(t.artwork) || 0) + 1)
+  const albumsByArt = new Map<string, Set<string>>()
+  for (const t of tracks) {
+    if (!t.artwork) continue
+    const set = albumsByArt.get(t.artwork) || new Set<string>()
+    set.add(albumTitleOf(t).toLowerCase())
+    albumsByArt.set(t.artwork, set)
+  }
+  return tracks.map((t) =>
+    t.artwork &&
+    (counts.get(t.artwork) || 0) > 2 &&
+    (albumsByArt.get(t.artwork)?.size || 0) > 1 &&
+    t.albumArtwork &&
+    t.albumArtwork !== t.artwork
+      ? { ...t, artwork: t.albumArtwork }
+      : t,
+  )
+}
 
 export async function searchTracks(query: string, signal?: AbortSignal): Promise<Track[]> {
   const q = query.trim().toLowerCase()
@@ -72,6 +95,7 @@ export async function searchTracks(query: string, signal?: AbortSignal): Promise
           signal,
         )) as { tracks?: RawTrack[] }
         const tracks = dedupe(normalize(data.tracks || []))
+        if (cache.size > 80) cache.clear()
         cache.set(q, { at: Date.now(), data: tracks })
         return tracks
       } catch (e) {
@@ -128,13 +152,23 @@ export async function getStreamUrl(id: string, force = false): Promise<string> {
     const hit = streamCache.get(id)
     if (hit) return hit
   }
-  const data = (await fetchJSON(`${BASE}/api/stream?id=${encodeURIComponent(id)}`)) as {
-    url?: string
-    quality?: string
+  let lastErr: unknown
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const data = (await fetchJSON(`${BASE}/api/stream?id=${encodeURIComponent(id)}`)) as {
+        url?: string
+        quality?: string
+      }
+      if (!data.url) throw new Error('Stream unavailable for this track')
+      if (streamCache.size > 200) streamCache.clear()
+      streamCache.set(id, data.url)
+      return data.url
+    } catch (e) {
+      lastErr = e
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 400 * (attempt + 1)))
+    }
   }
-  if (!data.url) throw new Error('Stream unavailable for this track')
-  streamCache.set(id, data.url)
-  return data.url
+  throw lastErr instanceof Error ? lastErr : new Error('Stream unavailable for this track')
 }
 
 export const COLLECTIONS: Record<string, { title: string; query: string; blurb: string }> = {
