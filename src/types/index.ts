@@ -4,6 +4,9 @@ export interface Track {
   artist: string
   duration: number
   artwork: string
+  /** Album-cover variant from the API, when it differs from `artwork`.
+   *  Used to break up rows where many tracks share one generic poster. */
+  albumArtwork?: string
   /** Artist this track was surfaced for (search ranking / artist page).
    *  Kept so credit lines show them first instead of truncating them away. */
   primaryArtist?: string
