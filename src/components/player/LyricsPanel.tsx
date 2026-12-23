@@ -4,7 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { engine } from '../../services/audio/engine'
 import { getLyrics, peekLyrics, type LyricLine, type Lyrics } from '../../services/lyrics'
 import { usePlayer } from '../../store/player'
+import { useSettings } from '../../store/settings'
 import type { Track } from '../../types'
+import { FlashWord } from './lyricsFlash'
 import { cleanTitle } from '../../utils/format'
 
 /**
@@ -77,6 +79,9 @@ function activeAt(lines: LyricLine[], t: number): number {
 
 export function LyricsPanel({ track }: { track: Track }) {
   const seek = usePlayer((s) => s.seek)
+  const flashStyle = useSettings((s) => s.lyricsFlashStyle)
+  // Reduced motion: calm bright-bold only, no flash effects.
+  const effectiveStyle = reducedMotion() ? 'minimal' : flashStyle
   // Instant first paint when lyrics were prefetched.
   const [lyrics, setLyrics] = useState<Lyrics | null | undefined>(() => peekLyrics(track))
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -91,6 +96,7 @@ export function LyricsPanel({ track }: { track: Track }) {
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const positionedRef = useRef(false)
   const programmaticRef = useRef(false) // our own scroll must not trigger manual-hold
+  const nowWordRef = useRef<HTMLSpanElement | null>(null) // active word el (karaoke fill vars)
 
   // Load (or reuse in-flight prefetch). Keyed by track id via parent `key`,
   // but stay correct if the track prop ever changes in place.
@@ -192,6 +198,17 @@ export function LyricsPanel({ track }: { track: Track }) {
       if (word !== wordRef.current) {
         wordRef.current = word
         setActiveWord(word)
+      }
+      // Karaoke/underline fill: write progress vars straight on the active
+      // word element — smooth sweep, zero React re-renders per frame.
+      const el = nowWordRef.current
+      if (el && idx >= 0 && word >= 0) {
+        const w = wordTimings[idx]?.[word]
+        if (w) {
+          const p = Math.min(1, Math.max(0, (t + LEAD - w.start) / Math.max(0.05, w.end - w.start)))
+          el.style.setProperty('--fill-pct', `${(p * 100).toFixed(1)}%`)
+          el.style.setProperty('--fill-num', p.toFixed(3))
+        }
       }
       // Safety net: if active line drifted far from anchor (resize, panel
       // reopen, missed scroll) and user isn't holding, glide back.
@@ -338,29 +355,27 @@ export function LyricsPanel({ track }: { track: Track }) {
               }}
             >
               {isActive && wordTimings[i]?.length ? (
-                // Word-by-word karaoke flash on the active line.
+                // Word-by-word flash on the active line, in the style
+                // chosen in Settings → Lyrics animation.
                 wordTimings[i].map((timing, k) => {
                   const state = k === activeWord ? 'now' : k < activeWord ? 'sung' : 'next'
                   return (
-                    <span
-                      key={k}
-                      onClick={(e) => onTapWord(e, timing, i, k)}
-                      className={`mr-[0.28em] inline-block origin-bottom rounded-lg transition-[opacity,transform,color,text-shadow,background-color,box-shadow] duration-[180ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] last:mr-0 ${
+                    <FlashWord
+                      key={`${k}-${effectiveStyle}`}
+                      ref={
                         state === 'now'
-                          ? 'bg-gradient-to-r from-[#3454A1] to-[#4A6FC4] px-[0.22em] font-extrabold text-white shadow-[0_0_24px_rgba(74,111,196,0.9),0_0_56px_rgba(52,84,161,0.65)] [text-shadow:0_0_18px_rgba(255,255,255,0.9),0_0_42px_rgba(74,111,196,1)]'
-                          : state === 'sung'
-                            ? 'text-cream/85'
-                            : 'text-cream/35'
-                      }`}
-                      style={{
-                        transform:
-                          state === 'now' && !reducedMotion()
-                            ? 'scale(1.18) translateY(-2px)'
-                            : 'scale(1)',
-                      }}
-                    >
-                      {timing.word}
-                    </span>
+                          ? (el) => {
+                              nowWordRef.current = el
+                            }
+                          : undefined
+                      }
+                      word={timing.word}
+                      state={state}
+                      style={effectiveStyle}
+                      duration={timing.end - timing.start}
+                      className="mr-[0.28em] last:mr-0"
+                      onClick={(e) => onTapWord(e, timing, i, k)}
+                    />
                   )
                 })
               ) : (
