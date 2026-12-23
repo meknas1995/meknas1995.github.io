@@ -2,6 +2,7 @@ import { Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Album, Artist } from '../../types'
 import { usePlayer } from '../../store/player'
+import { ArtistAvatar } from '../common/ArtistAvatar'
 
 export function AlbumCard({ album }: { album: Album }) {
   const player = usePlayer()
@@ -34,15 +35,11 @@ export function AlbumCard({ album }: { album: Album }) {
 export function ArtistCard({ artist }: { artist: Artist }) {
   return (
     <Link to={`/artist/${encodeURIComponent(artist.name)}`} className="group w-[140px] flex-none snap-start text-center md:w-[160px]">
-      <div className="card-art mx-auto aspect-square overflow-hidden rounded-full bg-panel">
-        {artist.artwork ? (
-          <img src={artist.artwork} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.07]" />
-        ) : (
-          <div className="grid h-full place-items-center font-display text-4xl text-fog">
-            {artist.name.charAt(0)}
-          </div>
-        )}
-      </div>
+      <ArtistAvatar
+        name={artist.name}
+        className="card-art mx-auto aspect-square w-full"
+        imgClassName="transition duration-700 group-hover:scale-[1.07]"
+      />
       <p className="mt-3 truncate text-[14px] font-semibold text-cream">{artist.name}</p>
       <p className="text-[12px] uppercase tracking-[0.18em] text-fog">Artist</p>
     </Link>
