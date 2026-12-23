@@ -8,7 +8,7 @@ import { EmptyState, PageShell } from '../components/common/ui'
 import { useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
 import { useUi } from '../store/ui'
-import { fmtTime } from '../utils/format'
+import { fmtTotal } from '../utils/format'
 
 export default function PlaylistPage() {
   const { id = '' } = useParams()
@@ -86,7 +86,7 @@ export default function PlaylistPage() {
               )}
               <p className="mt-2 text-[13px] text-fog">
                 {playlist.tracks.length} {playlist.tracks.length === 1 ? 'song' : 'songs'}
-                {total > 0 && ` · ${fmtTime(total)}`}
+                {total > 0 && ` · ${fmtTotal(total)}`}
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <button

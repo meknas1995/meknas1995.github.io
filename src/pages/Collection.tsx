@@ -18,7 +18,7 @@ export default function Collection() {
       <div className="flex flex-col gap-6 px-5 pt-2 sm:flex-row sm:items-end md:px-8">
         <div className="grid aspect-square w-44 flex-none grid-cols-2 overflow-hidden rounded-[24px] bg-panel shadow-2xl shadow-black/60 md:w-56">
           {covers.length ? (
-            covers.map((c) => <img key={c} src={c} alt="" className="h-full w-full object-cover" />)
+            covers.map((c) => <img key={c} src={c} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />)
           ) : (
             <div className="skeleton col-span-2 h-full" />
           )}

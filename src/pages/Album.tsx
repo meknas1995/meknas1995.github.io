@@ -32,7 +32,7 @@ export default function AlbumPage() {
       <div className="flex flex-col gap-6 px-5 pt-2 sm:flex-row sm:items-end md:px-8">
         <div className="aspect-square w-52 flex-none overflow-hidden rounded-[24px] bg-panel shadow-2xl shadow-black/60 md:w-64">
           {album?.artwork ? (
-            <img src={album.artwork} alt="" className="h-full w-full object-cover" />
+            <img src={album.artwork} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           ) : (
             <div className="skeleton h-full" />
           )}
