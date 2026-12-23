@@ -84,23 +84,69 @@ VIBEIFY uses Firebase project **vibeify-musix** for optional accounts:
    "Continue with Google") and **Email/Password**.
 2. **Authentication → Settings → Authorized domains:** add your GitHub
    Pages domain (`vibeify.github.io`) if it is not listed.
-3. **Realtime Database → Rules:** allow each user only their own node:
-
-   ```json
-   {
-     "rules": {
-       "users": {
-         "$uid": {
-           ".read": "auth !== null && auth.uid === $uid",
-           ".write": "auth !== null && auth.uid === $uid"
-         }
-       }
-     }
-   }
-   ```
+3. **Realtime Database → Rules:** paste the admin rules from the
+   "Admin section" below (each user only their own node; the admin
+   account can read users/presence/stats).
 
 Until step 1 is done, login shows a clear "not enabled yet" message and
 the rest of the app keeps working.
+
+## Admin section (only work06731@gmail.com)
+
+The admin dashboard lives at `#/admin` and is visible **only** when
+signed in with **work06731@gmail.com** (sidebar "Admin" link on
+desktop, shield button in the mobile header). Anyone else sees
+"Access denied". The client-side gate only hides UI — real security
+is the RTDB rules below.
+
+What the admin sees (live, via RTDB `onValue`):
+
+- **Active now** — live presence sessions (logged-in users and
+  guests), with name/email, current page, device/browser and how
+  long they have been on the site. Presence is written to
+  `presence/{sessionId}` with a 30s heartbeat and removed on
+  disconnect.
+- **Registered users** — everyone who has logged in
+  (`users/{uid}/profile`: name, email, photo, provider, joined date,
+  last seen, login count), with search/filter and CSV export.
+- **Plays** — global total (`stats/plays`), plays today and today's
+  top songs (`stats/days/{yyyy-mm-dd}`).
+- **Song download** — the download button (full-screen player and
+  song ⋯ menu) is restored **for the admin account only**; normal
+  users never see it.
+
+### Required RTDB rules
+
+Firebase console → Realtime Database → Rules → paste → Publish:
+
+```json
+{
+  "rules": {
+    "users": {
+      ".read": "auth !== null && auth.token.email === 'work06731@gmail.com'",
+      "$uid": {
+        ".read": "auth !== null && (auth.uid === $uid || auth.token.email === 'work06731@gmail.com')",
+        ".write": "auth !== null && auth.uid === $uid"
+      }
+    },
+    "presence": {
+      ".read": "auth !== null && auth.token.email === 'work06731@gmail.com'",
+      "$session": {
+        ".write": true
+      }
+    },
+    "stats": {
+      ".read": "auth !== null && auth.token.email === 'work06731@gmail.com'",
+      ".write": true
+    }
+  }
+}
+```
+
+Notes: presence/stats writes are open because guests (not logged in)
+also count as active users and plays; reads of that data are
+admin-only. If the rules are not pasted, the dashboard shows a clear
+setup message instead of data.
 
 ## Develop
 
