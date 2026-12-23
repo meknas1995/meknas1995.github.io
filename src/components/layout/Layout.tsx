@@ -65,6 +65,18 @@ export function Layout() {
   useEffect(() => {
     initAuth()
   }, [initAuth])
+  useEffect(() => {
+    const toast = useUi.getState().toast
+    const onOffline = () => toast('You are offline — downloaded & cached music still works')
+    const onOnline = () => toast('Back online')
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+    if (navigator.onLine === false) onOffline()
+    return () => {
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [])
   const location = useLocation()
   const playlists = useLibrary((s) => s.playlists)
   const likedCount = useLibrary((s) => s.liked.length)
@@ -117,7 +129,7 @@ export function Layout() {
                 }
               >
                 <Icon size={20} className="flex-none" />
-                <span className="truncate">{label}</span>
+                <span className="leading-tight">{label}</span>
               </NavLink>
             ))}
           </nav>
@@ -154,7 +166,7 @@ export function Layout() {
                 >
                   <span className="grid h-10 w-10 flex-none place-items-center overflow-hidden rounded-lg bg-panel text-fog">
                     {p.tracks[0]?.artwork ? (
-                      <img src={p.tracks[0].artwork} alt="" className="h-full w-full object-cover" />
+                      <img src={p.tracks[0].artwork} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     ) : (
                       <ListMusic size={17} />
                     )}
