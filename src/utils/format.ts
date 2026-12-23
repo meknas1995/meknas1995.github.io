@@ -21,9 +21,9 @@ export const displayArtist = (artist: string, query = '') => {
   const parts = artist.split(',').map((p) => p.trim()).filter(Boolean)
   if (query) {
     const i = parts.findIndex((p) => p.toLowerCase().includes(query.toLowerCase()))
-    if (i > 1) {
+    if (i > 0) {
       const [hit] = parts.splice(i, 1)
-      parts.splice(1, 0, hit)
+      parts.unshift(hit)
     }
   }
   return parts.slice(0, 2).join(', ')
@@ -86,21 +86,64 @@ export function dedupeTitles(tracks: Track[]): Track[] {
 }
 
 export function rankTracks(tracks: Track[], query: string): Track[] {
-  const q = query.toLowerCase().trim()
+  const q = query.toLowerCase().trim().replace(/\s+/g, ' ')
   if (!q) return tracks
-  const score = (t: Track) => {
-    const a = t.artist.toLowerCase()
-    const title = t.title.toLowerCase()
-    let s = 0
-    if (a.includes(q)) s += 100
-    for (const w of q.split(/\s+/)) {
-      if (w.length > 2 && a.includes(w)) s += 20
-      if (w.length > 2 && title.includes(w)) s += 8
+  const words = q.split(/\s+/).filter((w) => w.length > 2)
+
+  // Index of the credit that matches the query as an artist, -1 if none.
+  // A phrase match ("arijit singh") or, for one-word queries, a word match
+  // ("arijit") inside a single credit counts; scattered words don't.
+  const artistMatchIndex = (artist: string) => {
+    const parts = artist.split(',').map((p) => p.trim().toLowerCase())
+    let idx = parts.findIndex((p) => p === q)
+    if (idx >= 0) return idx
+    idx = parts.findIndex((p) => p.startsWith(q))
+    if (idx >= 0) return idx
+    idx = parts.findIndex((p) => p.includes(q))
+    if (idx >= 0) return idx
+    if (words.length > 1) {
+      // Every query word inside one credit, e.g. "singh arijit".
+      idx = parts.findIndex((p) => words.every((w) => p.includes(w)))
     }
-    if (title.includes(q)) s += 30
+    return idx
+  }
+
+  const score = (t: Track) => {
+    const title = cleanTitle(t.title).toLowerCase()
+    let s = 0
+    const ai = artistMatchIndex(t.artist)
+    if (ai >= 0) {
+      // Artist match dominates everything; earlier credit = more primary.
+      // "Arijit Singh, Mithoon" must outrank "Sachin-Jigar, Ed Sheeran,
+      // Arijit Singh, …" for the query "arijit".
+      s += 1000 + Math.max(0, 400 - ai * 120)
+      const part = t.artist.split(',')[ai]?.trim().toLowerCase() || ''
+      if (part === q) s += 200
+      else if (part.startsWith(q)) s += 120
+    } else {
+      // Partial artist-word hits still beat unrelated tracks.
+      const a = t.artist.toLowerCase()
+      for (const w of words) if (a.includes(w)) s += 60
+    }
+    if (title === q) s += 500
+    else if (title.startsWith(q)) s += 300
+    else if (title.includes(q)) s += 150
+    for (const w of words) if (title.includes(w)) s += 25
     return s
   }
-  return [...tracks].sort((x, y) => score(y) - score(x))
+
+  return tracks
+    .map((t, i) => ({ t, i, s: score(t) }))
+    .sort((x, y) => y.s - x.s || x.i - y.i)
+    .map(({ t }) => {
+      // Surface the searched artist first in the credit line so the top
+      // results visibly credit them instead of truncating them away.
+      const ai = artistMatchIndex(t.artist)
+      if (ai <= 0) return t
+      const parts = t.artist.split(',').map((p) => p.trim()).filter(Boolean)
+      const [hit] = parts.splice(ai, 1)
+      return { ...t, artist: [hit, ...parts].join(', ') }
+    })
 }
 
 export function deriveAlbums(tracks: Track[]): Album[] {
