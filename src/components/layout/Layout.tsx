@@ -155,15 +155,24 @@ export function Layout() {
               className="mt-3 flex min-h-[52px] items-center gap-3 rounded-xl border border-line bg-panel px-3 text-left transition hover:border-cobalt-bright"
               aria-label={authUser ? 'Your account' : 'Log in to sync your library'}
             >
-              <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-cobalt text-cream">
-                {authUser ? (
-                  <span className="font-display text-[14px] font-bold">
-                    {authUser.displayName.charAt(0).toUpperCase()}
-                  </span>
-                ) : (
-                  <User size={16} />
-                )}
-              </span>
+              {authUser?.photoURL ? (
+                <img
+                  src={authUser.photoURL}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-9 w-9 flex-none rounded-full object-cover ring-2 ring-cobalt/60"
+                />
+              ) : (
+                <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-cobalt text-cream">
+                  {authUser ? (
+                    <span className="font-display text-[14px] font-bold">
+                      {authUser.displayName.charAt(0).toUpperCase()}
+                    </span>
+                  ) : (
+                    <User size={16} />
+                  )}
+                </span>
+              )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-semibold text-cream">
                   {authUser ? authUser.displayName : 'Log in'}
@@ -201,7 +210,14 @@ export function Layout() {
               onClick={() => setAuthOpen(true)}
               aria-label={authUser ? 'Your account' : 'Log in to sync your library'}
             >
-              {authUser ? (
+              {authUser?.photoURL ? (
+                <img
+                  src={authUser.photoURL}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-8 w-8 rounded-full object-cover ring-2 ring-cobalt/60"
+                />
+              ) : authUser ? (
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-cobalt font-display text-[13px] font-bold text-cream">
                   {authUser.displayName.charAt(0).toUpperCase()}
                 </span>
