@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { Album, Playlist, Track } from '../types'
 import { normTitle, uid } from '../utils/format'
 
-const sameSong = (a: Track, b: Track) =>
+export const sameSong = (a: Track, b: Track) =>
   a.id === b.id ||
   (normTitle(a.title) === normTitle(b.title) &&
     a.artist.toLowerCase().split(/[^a-z]+/).some((w) => w.length > 2 && b.artist.toLowerCase().includes(w)))

@@ -13,6 +13,8 @@ interface UiState {
   closePlaylistPicker: () => void
   createPlaylistOpen: boolean
   setCreatePlaylistOpen: (open: boolean) => void
+  authOpen: boolean
+  setAuthOpen: (open: boolean) => void
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -28,4 +30,6 @@ export const useUi = create<UiState>((set) => ({
   closePlaylistPicker: () => set({ playlistPickerTrack: null }),
   createPlaylistOpen: false,
   setCreatePlaylistOpen: (open) => set({ createPlaylistOpen: open }),
+  authOpen: false,
+  setAuthOpen: (open) => set({ authOpen: open }),
 }))
