@@ -15,6 +15,8 @@ interface UiState {
   setCreatePlaylistOpen: (open: boolean) => void
   authOpen: boolean
   setAuthOpen: (open: boolean) => void
+  settingsOpen: boolean
+  setSettingsOpen: (open: boolean) => void
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -32,4 +34,6 @@ export const useUi = create<UiState>((set) => ({
   setCreatePlaylistOpen: (open) => set({ createPlaylistOpen: open }),
   authOpen: false,
   setAuthOpen: (open) => set({ authOpen: open }),
+  settingsOpen: false,
+  setSettingsOpen: (open) => set({ settingsOpen: open }),
 }))

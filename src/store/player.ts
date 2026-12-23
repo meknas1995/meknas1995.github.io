@@ -4,8 +4,12 @@ import type { RepeatMode, Track } from '../types'
 import { getStreamUrl } from '../services/api/saavn'
 import { engine } from '../services/audio/engine'
 import { useLibrary } from './library'
+import { useSettings } from './settings'
+import { useStats } from './stats'
 import { useUi } from './ui'
-import { creditLine } from '../utils/format'
+import { radioFromArtist, radioFromTrack, similarTracks } from '../services/radio'
+import { prefetchLyrics } from '../services/lyrics'
+import { cleanTitle, creditLine, leadArtist } from '../utils/format'
 
 interface PlayerState {
   queue: Track[]
@@ -43,10 +47,43 @@ interface PlayerState {
   setExpanded: (v: boolean) => void
   setQueueOpen: (v: boolean) => void
   setSleepTimer: (minutes: number | null) => void
+  setSpeed: (rate: number) => void
+  startRadio: (seed: Track) => Promise<void>
+  startArtistRadio: (name: string) => Promise<void>
+  clearQueue: () => void
+  saveQueueAsPlaylist: () => void
 }
 
 let loadSeq = 0
 let sleepTimer: ReturnType<typeof setInterval> | null = null
+let autoplayFetching = false
+
+// --- Crossfade (volume ramp; single audio element, so fade out -> switch
+// -> fade in rather than overlapping two streams) ---
+let fadeTimer: ReturnType<typeof setInterval> | null = null
+function cancelFade() {
+  if (fadeTimer) clearInterval(fadeTimer)
+  fadeTimer = null
+}
+function rampVolume(to: number, ms: number): Promise<void> {
+  cancelFade()
+  if (ms <= 0) {
+    engine.setVolume(to)
+    return Promise.resolve()
+  }
+  const from = engine.audio.volume
+  const started = performance.now()
+  return new Promise((resolve) => {
+    fadeTimer = setInterval(() => {
+      const p = Math.min(1, (performance.now() - started) / ms)
+      engine.setVolume(from + (to - from) * p)
+      if (p >= 1) {
+        cancelFade()
+        resolve()
+      }
+    }, 40)
+  })
+}
 // True while a new track's stream is loading; timeupdate from the previous
 // track must not paint a stale seek position onto the new one.
 let loadInFlight = false
@@ -67,6 +104,14 @@ function waitForMetadata(): Promise<void> {
 
 async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<void> {
   const seq = ++loadSeq
+  const crossfade = useSettings.getState().crossfadeSec
+  // Fade the outgoing track down before switching (not on resume/retry).
+  if (crossfade > 0 && !retried && startAt === 0 && engine.audio.src && !engine.audio.paused) {
+    await rampVolume(0, crossfade * 450)
+    if (seq !== loadSeq) return
+  } else {
+    cancelFade()
+  }
   loadInFlight = true
   engine.pause() // stop the old track painting progress onto the new one
   usePlayer.setState({
@@ -77,11 +122,17 @@ async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<
     resumeAt: startAt,
     duration: track.duration || 0,
   })
+  // Warm the lyrics cache in the background (this track + next in queue)
+  // so opening the lyrics panel is instant, even mid-song.
+  prefetchLyrics(track)
+  const { queue, index } = usePlayer.getState()
+  if (queue[index]?.id === track.id) prefetchLyrics(queue[index + 1])
   try {
     const url = await getStreamUrl(track.id, retried)
     if (seq !== loadSeq) return
     engine.load(url)
-    engine.setVolume(usePlayer.getState().volume)
+    engine.setRate(useSettings.getState().speed)
+    engine.setVolume(crossfade > 0 && !retried ? 0 : usePlayer.getState().volume)
     engine.setMuted(usePlayer.getState().muted)
     if (startAt > 0) {
       await waitForMetadata()
@@ -92,7 +143,11 @@ async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<
     if (seq !== loadSeq) return
     loadInFlight = false
     usePlayer.setState({ playing: true, buffering: false, progress: engine.audio.currentTime })
+    if (crossfade > 0 && !retried) {
+      void rampVolume(usePlayer.getState().volume, crossfade * 450)
+    }
     useLibrary.getState().pushRecent(track)
+    useStats.getState().recordPlay(track)
     updateMediaSession(track)
   } catch {
     if (seq !== loadSeq) return
@@ -200,7 +255,28 @@ export const usePlayer = create<PlayerState>()(
         }
         if (nextIndex >= queue.length) {
           if (repeat === 'all' || !auto) nextIndex = 0
-          else {
+          else if (useSettings.getState().autoplaySimilar && current && !autoplayFetching) {
+            // Autoplay similar: queue ended — fetch more like this and go on.
+            autoplayFetching = true
+            set({ buffering: true })
+            try {
+              const more = await similarTracks(current, queue, 15)
+              if (more.length) {
+                const extended = [...get().queue, ...more]
+                set({ queue: extended, index: extended.length - more.length, history: [...get().history.slice(-30), current] })
+                useUi.getState().toast(`Autoplay · more like ${leadArtist(current)}`)
+                await loadAndPlay(more[0])
+                return
+              }
+            } catch {
+              /* fall through to stop */
+            } finally {
+              autoplayFetching = false
+              set({ buffering: false })
+            }
+            set({ playing: false })
+            return
+          } else {
             set({ playing: false })
             return
           }
@@ -237,6 +313,7 @@ export const usePlayer = create<PlayerState>()(
         set({ progress: seconds, resumeAt: seconds })
       },
       setVolume: (v) => {
+        cancelFade()
         engine.setVolume(v)
         set({ volume: v, muted: v === 0 ? get().muted : false })
         if (v > 0) engine.setMuted(false)
@@ -295,6 +372,52 @@ export const usePlayer = create<PlayerState>()(
         set({ index: i, current: queue[i], progress: 0, resumeAt: 0, duration: queue[i].duration || 0 })
         await loadAndPlay(queue[i])
       },
+      setSpeed: (rate) => {
+        useSettings.getState().setSpeed(rate)
+        engine.setRate(rate)
+        useUi.getState().toast(rate === 1 ? 'Speed: Normal' : `Speed: ${rate}×`)
+      },
+      startRadio: async (seed) => {
+        useUi.getState().toast(`Starting ${leadArtist(seed)} radio…`)
+        try {
+          const queue = await radioFromTrack(seed)
+          if (queue.length < 2) throw new Error('empty')
+          set({ queue, index: 0, history: [] })
+          await loadAndPlay(queue[0])
+          useUi.getState().toast(`Radio · ${cleanTitle(seed.title)}`)
+        } catch {
+          useUi.getState().toast('Could not start radio. Try again.')
+        }
+      },
+      startArtistRadio: async (name) => {
+        useUi.getState().toast(`Starting ${name} radio…`)
+        try {
+          const queue = await radioFromArtist(name)
+          if (!queue.length) throw new Error('empty')
+          set({ queue, index: 0, history: [] })
+          await loadAndPlay(queue[0])
+          useUi.getState().toast(`Radio · ${name}`)
+        } catch {
+          useUi.getState().toast('Could not start radio. Try again.')
+        }
+      },
+      clearQueue: () => {
+        const { queue, index, current } = get()
+        if (!queue.length) return
+        if (current && queue[index]) {
+          set({ queue: [queue[index]], index: 0, history: [] })
+        } else {
+          set({ queue: [], index: -1, history: [] })
+        }
+        useUi.getState().toast('Queue cleared')
+      },
+      saveQueueAsPlaylist: () => {
+        const { queue } = get()
+        if (!queue.length) return
+        const name = `Queue · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+        const p = useLibrary.getState().createPlaylistWithTracks(name, queue, 'Saved from your queue')
+        useUi.getState().toast(`Saved as “${p.name}”`)
+      },
       setExpanded: (v) => set({ expanded: v }),
       setQueueOpen: (v) => set({ queueOpen: v }),
       setSleepTimer: (minutes) => {
@@ -349,16 +472,51 @@ export const usePlayer = create<PlayerState>()(
 
 // Wire audio element events into the store (once).
 let lastResumeSave = 0
+// Listening-time accumulation: delta between ticks, flushed in chunks.
+let lastTickAt = 0
+let pendingSeconds = 0
+let pendingTrack: Track | null = null
+function flushStats() {
+  if (pendingTrack && pendingSeconds >= 1) {
+    useStats.getState().recordSeconds(pendingTrack, Math.round(pendingSeconds))
+  }
+  pendingSeconds = 0
+}
 engine.audio.addEventListener('timeupdate', () => {
   if (loadInFlight) return // previous track's clock, not this one's
   const t = engine.audio.currentTime
-  // Persist position every ~5s (partialize write), progress every tick.
+  const now = performance.now()
+  const { current, playing } = usePlayer.getState()
+  if (playing && current && lastTickAt) {
+    const delta = (now - lastTickAt) / 1000
+    if (delta > 0 && delta < 2) {
+      if (pendingTrack && pendingTrack.id !== current.id) flushStats()
+      pendingTrack = current
+      pendingSeconds += delta
+      if (pendingSeconds >= 5) flushStats()
+    }
+  }
+  lastTickAt = now
+  // Persist position every ~5s (partialize write).
   if (Math.abs(t - lastResumeSave) >= 5) {
     lastResumeSave = t
-    usePlayer.setState({ progress: t, resumeAt: t })
-  } else {
-    usePlayer.setState({ progress: t })
+    usePlayer.setState({ resumeAt: t })
   }
+})
+// Smooth progress via rAF (timeupdate alone ticks too coarsely).
+function progressLoop() {
+  const { playing, progress } = usePlayer.getState()
+  if (playing && !loadInFlight && engine.audio.src) {
+    const t = engine.audio.currentTime
+    if (Math.abs(t - progress) > 0.04) usePlayer.setState({ progress: t })
+  }
+  requestAnimationFrame(progressLoop)
+}
+requestAnimationFrame(progressLoop)
+// Apply persisted speed now and whenever it changes in settings.
+engine.setRate(useSettings.getState().speed)
+useSettings.subscribe((s, prev) => {
+  if (s.speed !== prev.speed) engine.setRate(s.speed)
 })
 engine.audio.addEventListener('loadedmetadata', () => {
   if (Number.isFinite(engine.audio.duration)) {
@@ -380,6 +538,7 @@ engine.audio.addEventListener('pause', () => {
 })
 // Save position when the tab/app is closed or backgrounded.
 const savePosition = () => {
+  flushStats()
   const { current } = usePlayer.getState()
   if (current && engine.audio.src && !loadInFlight) {
     usePlayer.setState({ resumeAt: engine.audio.currentTime })

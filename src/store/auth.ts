@@ -64,7 +64,7 @@ export function friendlyAuthError(err: unknown): string {
     case 'auth/network-request-failed':
       return 'Network error \u2014 check your connection and try again.'
     case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase. Add rishabh951932.github.io in Authentication \u2192 Settings \u2192 Authorized domains, and enable the Google provider in Sign-in method.'
+      return 'This domain is not authorized in Firebase. Add vibeify.github.io in Authentication \u2192 Settings \u2192 Authorized domains, and enable the Google provider in Sign-in method.'
     default:
       return 'Something went wrong. Please try again.'
   }

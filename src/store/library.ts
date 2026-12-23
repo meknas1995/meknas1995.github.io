@@ -20,6 +20,7 @@ interface LibraryState {
   toggleAlbum: (a: Album) => boolean
   toggleFollow: (name: string) => boolean
   createPlaylist: (name: string, description?: string) => Playlist
+  createPlaylistWithTracks: (name: string, tracks: Track[], description?: string) => Playlist
   renamePlaylist: (id: string, name: string, description: string) => void
   deletePlaylist: (id: string) => void
   addToPlaylist: (id: string, t: Track) => boolean
@@ -72,6 +73,17 @@ export const useLibrary = create<LibraryState>()(
           name: name.trim() || 'Untitled playlist',
           description,
           tracks: [],
+          createdAt: Date.now(),
+        }
+        set((s) => ({ playlists: [p, ...s.playlists] }))
+        return p
+      },
+      createPlaylistWithTracks: (name, tracks, description = '') => {
+        const p: Playlist = {
+          id: uid(),
+          name: name.trim() || 'Untitled playlist',
+          description,
+          tracks: [...tracks],
           createdAt: Date.now(),
         }
         set((s) => ({ playlists: [p, ...s.playlists] }))
