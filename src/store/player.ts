@@ -5,6 +5,7 @@ import { getStreamUrl } from '../services/api/saavn'
 import { engine } from '../services/audio/engine'
 import { useLibrary } from './library'
 import { useUi } from './ui'
+import { creditLine } from '../utils/format'
 
 interface PlayerState {
   queue: Track[]
@@ -14,6 +15,8 @@ interface PlayerState {
   buffering: boolean
   progress: number
   duration: number
+  /** Persisted playback position of `current`, restored after reload. */
+  resumeAt: number
   volume: number
   muted: boolean
   shuffle: boolean
@@ -44,24 +47,57 @@ interface PlayerState {
 
 let loadSeq = 0
 let sleepTimer: ReturnType<typeof setInterval> | null = null
+// True while a new track's stream is loading; timeupdate from the previous
+// track must not paint a stale seek position onto the new one.
+let loadInFlight = false
 
-async function loadAndPlay(track: Track, retried = false): Promise<void> {
+function waitForMetadata(): Promise<void> {
+  if (engine.audio.readyState >= 1) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => {
+      engine.audio.removeEventListener('loadedmetadata', done)
+      engine.audio.removeEventListener('canplay', done)
+      resolve()
+    }
+    engine.audio.addEventListener('loadedmetadata', done)
+    engine.audio.addEventListener('canplay', done)
+    setTimeout(done, 4000) // never block playback on metadata
+  })
+}
+
+async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<void> {
   const seq = ++loadSeq
-  usePlayer.setState({ current: track, buffering: true, progress: 0, duration: track.duration || 0 })
+  loadInFlight = true
+  engine.pause() // stop the old track painting progress onto the new one
+  usePlayer.setState({
+    current: track,
+    buffering: true,
+    playing: false,
+    progress: startAt,
+    resumeAt: startAt,
+    duration: track.duration || 0,
+  })
   try {
     const url = await getStreamUrl(track.id, retried)
     if (seq !== loadSeq) return
     engine.load(url)
     engine.setVolume(usePlayer.getState().volume)
     engine.setMuted(usePlayer.getState().muted)
+    if (startAt > 0) {
+      await waitForMetadata()
+      if (seq !== loadSeq) return
+      engine.seek(startAt)
+    }
     await engine.play()
     if (seq !== loadSeq) return
-    usePlayer.setState({ playing: true, buffering: false })
+    loadInFlight = false
+    usePlayer.setState({ playing: true, buffering: false, progress: engine.audio.currentTime })
     useLibrary.getState().pushRecent(track)
     updateMediaSession(track)
   } catch {
     if (seq !== loadSeq) return
-    if (!retried) return loadAndPlay(track, true) // expired stream: refetch once
+    loadInFlight = false
+    if (!retried) return loadAndPlay(track, true, startAt) // expired stream: refetch once
     usePlayer.setState({ playing: false, buffering: false })
     useUi.getState().toast('Could not play this track. Try another.')
   }
@@ -71,7 +107,7 @@ function updateMediaSession(track: Track) {
   if (!('mediaSession' in navigator)) return
   navigator.mediaSession.metadata = new MediaMetadata({
     title: track.title,
-    artist: track.artist,
+    artist: creditLine(track),
     album: 'VIBEIFY',
     artwork: track.artwork ? [{ src: track.artwork, sizes: '500x500', type: 'image/jpeg' }] : [],
   })
@@ -95,6 +131,7 @@ export const usePlayer = create<PlayerState>()(
       buffering: false,
       progress: 0,
       duration: 0,
+      resumeAt: 0,
       volume: 0.9,
       muted: false,
       shuffle: false,
@@ -122,20 +159,24 @@ export const usePlayer = create<PlayerState>()(
       },
 
       toggle: async () => {
-        const { current, playing } = get()
+        const { current, playing, resumeAt, progress } = get()
         if (!current) return
         if (playing) {
           engine.pause()
-          set({ playing: false })
+          set({ playing: false, resumeAt: engine.audio.currentTime, progress: engine.audio.currentTime })
         } else {
           try {
-            if (!engine.audio.src) await loadAndPlay(current)
-            else {
+            if (!engine.audio.src) {
+              // First play after a reload: seek back to the saved position.
+              const startAt = Math.max(resumeAt, progress)
+              const dur = current.duration || get().duration
+              await loadAndPlay(current, false, dur && startAt >= dur - 2 ? 0 : startAt)
+            } else {
               await engine.play()
               set({ playing: true })
             }
           } catch {
-            await loadAndPlay(current, true)
+            await loadAndPlay(current, true, Math.max(resumeAt, progress))
           }
         }
       },
@@ -146,7 +187,7 @@ export const usePlayer = create<PlayerState>()(
         if (auto && repeat === 'one' && current) {
           engine.seek(0)
           await engine.play().catch(() => loadAndPlay(current, true))
-          set({ playing: true })
+          set({ playing: true, progress: 0, resumeAt: 0 })
           return
         }
         let nextIndex: number
@@ -173,7 +214,7 @@ export const usePlayer = create<PlayerState>()(
         const { queue, index, history, progress } = get()
         if (progress > 3) {
           engine.seek(0)
-          set({ progress: 0 })
+          set({ progress: 0, resumeAt: 0 })
           return
         }
         const previous = history[history.length - 1]
@@ -192,8 +233,8 @@ export const usePlayer = create<PlayerState>()(
       },
 
       seek: (seconds) => {
-        engine.seek(seconds)
-        set({ progress: seconds })
+        if (engine.audio.src) engine.seek(seconds)
+        set({ progress: seconds, resumeAt: seconds })
       },
       setVolume: (v) => {
         engine.setVolume(v)
@@ -250,7 +291,8 @@ export const usePlayer = create<PlayerState>()(
         const { queue, current, history } = get()
         if (!queue[i]) return
         if (current) set({ history: [...history.slice(-30), current] })
-        set({ index: i })
+        // Reset seek UI now, not when the stream arrives.
+        set({ index: i, current: queue[i], progress: 0, resumeAt: 0, duration: queue[i].duration || 0 })
         await loadAndPlay(queue[i])
       },
       setExpanded: (v) => set({ expanded: v }),
@@ -284,14 +326,39 @@ export const usePlayer = create<PlayerState>()(
         current: s.current,
         queue: s.queue,
         index: s.index,
+        resumeAt: s.resumeAt,
+        duration: s.duration,
       }) as PlayerState,
+      onRehydrateStorage: () => (state) => {
+        if (!state?.current) return
+        // Show saved position + metadata duration immediately, before
+        // any stream loads — never 0:00 / 0:00 for a restored track.
+        const dur = state.current.duration || state.duration || 0
+        const pos = dur && state.resumeAt >= dur - 2 ? 0 : state.resumeAt || 0
+        // Mutate directly: this can run synchronously during store
+        // creation, before `usePlayer` itself is assigned.
+        state.progress = pos
+        state.resumeAt = pos
+        state.duration = dur
+        state.playing = false
+        setTimeout(() => usePlayer.setState({ progress: pos, resumeAt: pos, duration: dur, playing: false }), 0)
+      },
     },
   ),
 )
 
 // Wire audio element events into the store (once).
+let lastResumeSave = 0
 engine.audio.addEventListener('timeupdate', () => {
-  usePlayer.setState({ progress: engine.audio.currentTime })
+  if (loadInFlight) return // previous track's clock, not this one's
+  const t = engine.audio.currentTime
+  // Persist position every ~5s (partialize write), progress every tick.
+  if (Math.abs(t - lastResumeSave) >= 5) {
+    lastResumeSave = t
+    usePlayer.setState({ progress: t, resumeAt: t })
+  } else {
+    usePlayer.setState({ progress: t })
+  }
 })
 engine.audio.addEventListener('loadedmetadata', () => {
   if (Number.isFinite(engine.audio.duration)) {
@@ -302,9 +369,26 @@ engine.audio.addEventListener('waiting', () => usePlayer.setState({ buffering: t
 engine.audio.addEventListener('playing', () =>
   usePlayer.setState({ buffering: false, playing: true }),
 )
-engine.audio.addEventListener('pause', () => usePlayer.setState({ playing: false }))
+engine.audio.addEventListener('pause', () => {
+  if (loadInFlight || engine.audio.ended) {
+    usePlayer.setState({ playing: false })
+    return
+  }
+  const t = engine.audio.currentTime
+  lastResumeSave = t
+  usePlayer.setState({ playing: false, progress: t, resumeAt: t })
+})
+// Save position when the tab/app is closed or backgrounded.
+const savePosition = () => {
+  const { current } = usePlayer.getState()
+  if (current && engine.audio.src && !loadInFlight) {
+    usePlayer.setState({ resumeAt: engine.audio.currentTime })
+  }
+}
+window.addEventListener('pagehide', savePosition)
+window.addEventListener('beforeunload', savePosition)
 engine.audio.addEventListener('ended', () => void usePlayer.getState().next(true))
 engine.audio.addEventListener('error', () => {
-  const { current, playing } = usePlayer.getState()
-  if (current && playing) void loadAndPlay(current, true)
+  const { current, playing, progress } = usePlayer.getState()
+  if (current && playing && !loadInFlight) void loadAndPlay(current, true, progress)
 })
