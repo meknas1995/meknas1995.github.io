@@ -11,7 +11,7 @@ import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
 import { SPEEDS, useSettings } from '../../store/settings'
 import { useUi } from '../../store/ui'
-import { cleanTitle, creditLine, fmtTime } from '../../utils/format'
+import { cleanTitle, creditLine, fmtTime, fmtTotal } from '../../utils/format'
 import { Artwork } from '../common/Artwork'
 import { EqBars } from '../common/ui'
 import { LyricsPanel } from './LyricsPanel'
@@ -613,6 +613,10 @@ export function QueueDrawer() {
                 <p className="mt-0.5 text-[12px] text-fog">
                   {Math.max(0, queue.length - index - 1)}{' '}
                   {queue.length - index - 1 === 1 ? 'song' : 'songs'} up next
+                  {(() => {
+                    const total = queue.slice(index + 1).reduce((s, x) => s + (x.duration || 0), 0)
+                    return total > 0 ? ` · ${fmtTotal(total)}` : ''
+                  })()}
                 </p>
               </div>
               <button className="icon-btn h-11 w-11" onClick={() => setOpen(false)} aria-label="Close queue">
