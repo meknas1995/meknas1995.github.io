@@ -1,0 +1,185 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { Check, ListMusic, Plus, X } from 'lucide-react'
+import { useState } from 'react'
+import { useLibrary } from '../../store/library'
+import { useUi } from '../../store/ui'
+
+function Shell({
+  open, onClose, title, children,
+}: {
+  open: boolean
+  onClose: () => void
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[90] grid place-items-end bg-black/70 backdrop-blur-sm sm:place-items-center"
+          onClick={onClose}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+        >
+          <motion.div
+            initial={{ y: 40, opacity: 0, scale: 0.98 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 30, opacity: 0 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            className="max-h-[86dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-panel p-6 sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-5 flex items-center justify-between">
+              <h3 className="font-display text-[22px] font-semibold text-cream">{title}</h3>
+              <button className="icon-btn h-10 w-10" onClick={onClose} aria-label="Close">
+                <X size={19} />
+              </button>
+            </div>
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+const inputCls =
+  'w-full rounded-xl border border-line bg-ink px-4 py-3 text-[15px] text-cream placeholder:text-fog/70 outline-none transition focus:border-cobalt-bright'
+
+export function PlaylistPicker() {
+  const track = useUi((s) => s.playlistPickerTrack)
+  const close = useUi((s) => s.closePlaylistPicker)
+  const toast = useUi((s) => s.toast)
+  const library = useLibrary()
+  const [name, setName] = useState('')
+
+  return (
+    <Shell open={!!track} onClose={close} title="Add to playlist">
+      <div className="space-y-1.5">
+        {library.playlists.map((p) => (
+          <button
+            key={p.id}
+            className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 text-left transition hover:bg-white/[0.05]"
+            onClick={() => {
+              if (!track) return
+              const added = library.addToPlaylist(p.id, track)
+              toast(added ? `Added to ${p.name}` : 'Already in this playlist')
+              close()
+            }}
+          >
+            <span className="grid h-11 w-11 flex-none place-items-center overflow-hidden rounded-lg bg-ink text-fog">
+              {p.tracks[0]?.artwork ? (
+                <img src={p.tracks[0].artwork} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <ListMusic size={19} />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-semibold text-cream">{p.name}</span>
+              <span className="text-[12px] text-fog">{p.tracks.length} songs</span>
+            </span>
+            <Plus size={17} className="text-fog" />
+          </button>
+        ))}
+        {!library.playlists.length && (
+          <p className="py-3 text-sm text-fog">No playlists yet — create your first one below.</p>
+        )}
+      </div>
+      <form
+        className="mt-5 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!track) return
+          const p = library.createPlaylist(name || 'My playlist')
+          library.addToPlaylist(p.id, track)
+          toast(`Created ${p.name} and added song`)
+          setName('')
+          close()
+        }}
+      >
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="New playlist name"
+          className={inputCls}
+          aria-label="New playlist name"
+        />
+        <button type="submit" className="btn-cobalt flex-none rounded-xl px-4 text-sm font-semibold">
+          Create
+        </button>
+      </form>
+    </Shell>
+  )
+}
+
+export function CreatePlaylistModal() {
+  const open = useUi((s) => s.createPlaylistOpen)
+  const setOpen = useUi((s) => s.setCreatePlaylistOpen)
+  const toast = useUi((s) => s.toast)
+  const create = useLibrary((s) => s.createPlaylist)
+  const [name, setName] = useState('')
+  const [desc, setDesc] = useState('')
+
+  return (
+    <Shell open={open} onClose={() => setOpen(false)} title="New playlist">
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const p = create(name, desc)
+          toast(`Playlist “${p.name}” created`)
+          setName('')
+          setDesc('')
+          setOpen(false)
+        }}
+      >
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Playlist name"
+          className={inputCls}
+          aria-label="Playlist name"
+          required
+        />
+        <textarea
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          placeholder="Description (optional)"
+          rows={3}
+          className={`${inputCls} resize-none`}
+          aria-label="Playlist description"
+        />
+        <button type="submit" className="btn-primary flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold">
+          <Check size={17} /> Create playlist
+        </button>
+      </form>
+    </Shell>
+  )
+}
+
+export function Toasts() {
+  const toasts = useUi((s) => s.toasts)
+  return (
+    <div className="pointer-events-none fixed bottom-32 left-1/2 z-[100] flex w-full max-w-sm -translate-x-1/2 flex-col items-center gap-2 px-4 md:bottom-28">
+      <AnimatePresence>
+        {toasts.map((t) => (
+          <motion.div
+            key={t.id}
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            className="rounded-full border border-line bg-panel2 px-5 py-3 text-center text-[13px] font-semibold text-cream shadow-2xl shadow-black/70"
+            role="status"
+          >
+            {t.message}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  )
+}
