@@ -61,9 +61,11 @@ unavailable. No endpoints or streams are invented.
 
 VIBEIFY uses Firebase project **vibeify-musix** for optional accounts:
 
-- **Auth** — email/password login & sign-up (`src/store/auth.ts`,
-  account modal in the header/sidebar). The app works fully logged out;
-  the library then lives in localStorage only.
+- **Auth** — **Continue with Google** (login and sign-up in one tap;
+  first time creates the account, popup with redirect fallback) plus
+  email/password login & sign-up (`src/store/auth.ts`, account modal in
+  the header/sidebar). The app works fully logged out; the library then
+  lives in localStorage only.
 - **Realtime Database sync** — when logged in, liked songs, playlists,
   followed artists and saved albums sync to `users/{uid}/library`
   (`src/services/sync.ts`): pulled and merged (union, no duplicates) on
@@ -76,7 +78,8 @@ VIBEIFY uses Firebase project **vibeify-musix** for optional accounts:
 
 ### One-time Firebase console setup
 
-1. **Authentication → Sign-in method:** enable **Email/Password**.
+1. **Authentication → Sign-in method:** enable **Google** (for
+   "Continue with Google") and **Email/Password**.
 2. **Authentication → Settings → Authorized domains:** add your GitHub
    Pages domain (`<github-username>.github.io`) if it is not listed.
 3. **Realtime Database → Rules:** allow each user only their own node:
