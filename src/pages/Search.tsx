@@ -16,6 +16,9 @@ export default function SearchPage() {
   const [tab, setTab] = useState<Tab>('songs')
   const [tracks, setTracks] = useState<Track[]>([])
   const [loading, setLoading] = useState(false)
+  // Query whose request has fully settled; empty state may only show for it,
+  // never in the gap between query changing and the effect starting.
+  const [settledQuery, setSettledQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
   const history = useLibrary((s) => s.searchHistory)
@@ -34,6 +37,7 @@ export default function SearchPage() {
       setTracks([])
       setLoading(false)
       setError(null)
+      setSettledQuery('')
       return
     }
     const mySeq = ++seq.current
@@ -42,11 +46,15 @@ export default function SearchPage() {
     setError(null)
     searchRich(query, 18, ctrl.signal)
       .then((t) => {
-        if (seq.current === mySeq) setTracks(t)
+        if (seq.current === mySeq) {
+          setTracks(t)
+          setSettledQuery(`${query}:${nonce}`)
+        }
       })
       .catch((e) => {
         if (seq.current === mySeq && !ctrl.signal.aborted) {
           setError(e instanceof Error ? e.message : 'Search failed')
+          setSettledQuery(`${query}:${nonce}`)
         }
       })
       .finally(() => {
@@ -57,13 +65,28 @@ export default function SearchPage() {
 
   const albums = useMemo(() => deriveAlbums(tracks), [tracks])
   const artists = useMemo(() => deriveArtists(tracks), [tracks])
-  const suggestions = useMemo(
-    () =>
-      query
-        ? [...new Set(tracks.slice(0, 6).map((t) => t.artist.split(',')[0].trim()))].slice(0, 4)
-        : [],
-    [tracks, query],
-  )
+  // Full artist names only — never title word fragments ("Tu", "Mil"…).
+  const suggestions = useMemo(() => {
+    if (!query || settledQuery !== `${query}:${nonce}`) return []
+    const counts = new Map<string, number>()
+    for (const t of tracks) {
+      for (const part of t.artist.split(',').map((p) => p.trim()).filter(Boolean)) {
+        if (part.toLowerCase() === query.toLowerCase()) continue
+        counts.set(part, (counts.get(part) || 0) + 1)
+      }
+    }
+    return [...counts.entries()]
+      .filter(([name, n]) => name.includes(' ') || n >= 3)
+      .sort((a, b) => {
+        const qa = a[0].toLowerCase().includes(query.toLowerCase()) ? 1 : 0
+        const qb = b[0].toLowerCase().includes(query.toLowerCase()) ? 1 : 0
+        return qb - qa || b[1] - a[1]
+      })
+      .slice(0, 5)
+      .map(([name]) => name)
+  }, [tracks, query, settledQuery, nonce])
+
+  const searching = !!query && (loading || settledQuery !== `${query}:${nonce}`)
 
   const submit = (value: string) => {
     setInput(value)
@@ -178,13 +201,13 @@ export default function SearchPage() {
             ))}
           </div>
           <p className="mt-4 px-5 text-sm text-fog md:px-8">
-            {loading
+            {searching
               ? `Searching for “${query}”…`
               : `Results for “${query}” — ${tracks.length} songs`}
           </p>
 
           <div className="mt-4 px-2 md:px-5">
-            {loading ? (
+            {searching ? (
               <div className="space-y-2 px-3">
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="skeleton h-16 rounded-xl" />
