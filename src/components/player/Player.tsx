@@ -299,7 +299,7 @@ export function FullPlayer() {
             />
           )}
           <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-ink/40 via-ink/70 to-ink" />
-          <div className="relative mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-10 pt-5">
+          <div className="relative mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-6 pt-4 sm:pb-10 sm:pt-5">
             <div className="flex items-center justify-between">
               <button className="icon-btn h-11 w-11" onClick={() => setExpanded(false)} aria-label="Close player">
                 <ChevronDown size={24} />
@@ -342,12 +342,12 @@ export function FullPlayer() {
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
               src={current.artwork}
               alt=""
-              className="mx-auto mt-6 aspect-square w-full max-w-[420px] rounded-[28px] object-cover shadow-2xl shadow-black/80"
+              className="mx-auto mt-4 aspect-square w-[min(420px,86vw,40dvh)] flex-none rounded-[28px] object-cover shadow-2xl shadow-black/80 sm:mt-6"
             />
 
-            <div className="mt-7 flex items-start justify-between gap-4">
+            <div className="mt-4 flex items-start justify-between gap-4 sm:mt-7">
               <div className="min-w-0">
-                <h2 className="font-display text-[30px] font-semibold leading-tight text-cream">
+                <h2 className="line-clamp-2 font-display text-[24px] font-semibold leading-tight text-cream sm:text-[30px]">
                   {cleanTitle(current.title)}
                 </h2>
                 <p className="mt-1 truncate text-[15px] text-silver">{displayArtist(current.artist)}</p>
@@ -355,13 +355,13 @@ export function FullPlayer() {
               <LikeButton size={23} />
             </div>
 
-            <div className="mt-4 flex justify-center"><Visualizer /></div>
+            <div className="mt-4 hidden justify-center [@media(min-height:681px)]:flex"><Visualizer /></div>
 
-            <div className="mt-2">
+            <div className="mt-3 sm:mt-2">
               <SeekBar />
             </div>
 
-            <div className="mt-4 flex items-center justify-between">
+            <div className="mt-3 flex items-center justify-between gap-1 sm:mt-4">
               <ShuffleButton large />
               <button className="icon-btn h-14 w-14" onClick={() => void prev()} aria-label="Previous">
                 <SkipBack size={30} className="fill-current" />
@@ -379,7 +379,7 @@ export function FullPlayer() {
                 <ListMusic size={23} />
               </button>
             </div>
-            <p className="mt-6 text-center text-[11px] tracking-[0.3em] text-fog">
+            <p className="mt-6 hidden text-center text-[11px] tracking-[0.3em] text-fog [@media(min-height:681px)]:block">
               VIBEIFY · 320 KBPS
             </p>
           </div>
