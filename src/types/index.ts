@@ -16,7 +16,8 @@ export interface Album {
 
 export interface Artist {
   name: string
-  artwork: string
+  // No artwork field on purpose: track posters must never stand in for an
+  // artist photo. ArtistAvatar resolves a real photo by name instead.
   tracks: Track[]
 }
 
