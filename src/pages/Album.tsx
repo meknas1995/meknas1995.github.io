@@ -1,6 +1,7 @@
 import { Check, Play, Plus, Shuffle } from 'lucide-react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { TrackRow } from '../components/cards/TrackCard'
+import { ArtistAvatar } from '../components/common/ArtistAvatar'
 import { EmptyState, ErrorState, PageShell } from '../components/common/ui'
 import { useTracks } from '../hooks/useTracks'
 import { useLibrary } from '../store/library'
@@ -41,14 +42,22 @@ export default function AlbumPage() {
           <h1 className="mt-2 font-display text-[40px] font-semibold leading-[1.05] text-cream md:text-[60px]">
             {album?.title || decoded}
           </h1>
-          <p className="mt-3 text-[15px] text-silver">
-            {album?.artist || ''}
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-silver">
+            {album?.artist && (
+              <Link
+                to={`/artist/${encodeURIComponent(album.artist)}`}
+                className="flex items-center gap-2 font-semibold text-cream transition hover:text-cobalt-bright"
+              >
+                <ArtistAvatar name={album.artist} className="h-7 w-7" />
+                {album.artist}
+              </Link>
+            )}
             {list.length > 0 && (
               <span className="text-fog">
-                {' '}· {list.length} {list.length === 1 ? 'track' : 'tracks'} · {fmtTime(total)}
+                · {list.length} {list.length === 1 ? 'track' : 'tracks'} · {fmtTime(total)}
               </span>
             )}
-          </p>
+          </div>
           <div className="mt-5 flex flex-wrap gap-3">
             <button
               className="btn-primary flex min-h-[50px] items-center gap-2.5 rounded-full px-7 text-sm font-bold disabled:opacity-50"

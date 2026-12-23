@@ -1,7 +1,8 @@
-import { Heart, ListMusic, Play, Plus, Trash2, UserCheck } from 'lucide-react'
+import { Heart, ListMusic, Play, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { AlbumCard } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
+import { ArtistAvatar } from '../components/common/ArtistAvatar'
 import { EmptyState, PageShell, RowScroller, Section } from '../components/common/ui'
 import { useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
@@ -97,9 +98,10 @@ export default function Library() {
               <Link
                 key={name}
                 to={`/artist/${encodeURIComponent(name)}`}
-                className="flex min-h-[48px] items-center gap-2 rounded-full border border-line bg-panel px-5 text-sm font-semibold text-cream transition hover:border-cobalt-bright"
+                className="flex min-h-[52px] items-center gap-3 rounded-full border border-line bg-panel py-1.5 pl-1.5 pr-5 text-sm font-semibold text-cream transition hover:border-cobalt-bright"
               >
-                <UserCheck size={16} className="text-cobalt-bright" /> {name}
+                <ArtistAvatar name={name} className="h-10 w-10" />
+                {name}
               </Link>
             ))}
           </div>

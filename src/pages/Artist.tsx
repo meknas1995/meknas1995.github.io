@@ -2,7 +2,9 @@ import { Check, Play, Plus, Shuffle } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { AlbumCard } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
+import { ArtistAvatar } from '../components/common/ArtistAvatar'
 import { ErrorState, PageShell, RowScroller, Section } from '../components/common/ui'
+import { useArtistImage } from '../hooks/useArtistImage'
 import { useTracks } from '../hooks/useTracks'
 import { useLibrary } from '../store/library'
 import { usePlayer } from '../store/player'
@@ -18,20 +20,34 @@ export default function ArtistPage() {
   const toast = useUi((s) => s.toast)
   const following = library.followedArtists.includes(decoded)
   const albums = deriveAlbums(tracks)
-  const artwork = tracks[0]?.artwork
+  // Real artist photo for the header — never a song poster.
+  const artistImage = useArtistImage(decoded)
 
   return (
     <PageShell>
-      <div className="relative mx-5 overflow-hidden rounded-[28px] border border-line bg-panel md:mx-8">
-        {artwork && (
-          <img src={artwork} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+      <div className="relative mx-5 overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,#26355c,#20211f_65%)] md:mx-8">
+        {artistImage.status === 'ready' && (
+          <img
+            src={artistImage.src}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full scale-110 object-cover object-top opacity-35 blur-md"
+          />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-transparent" />
-        <div className="relative px-6 pb-8 pt-24 md:px-10 md:pt-36">
-          <p className="eyebrow">Artist</p>
-          <h1 className="mt-2 font-display text-[44px] font-semibold leading-none text-cream md:text-[72px]">
-            {decoded}
-          </h1>
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-transparent" />
+        <div className="relative px-6 pb-8 pt-10 md:px-10 md:pt-14">
+          <div className="flex flex-wrap items-end gap-5 md:gap-7">
+            <ArtistAvatar
+              name={decoded}
+              className="h-28 w-28 shadow-2xl shadow-black/60 ring-4 ring-ink/40 md:h-44 md:w-44"
+            />
+            <div className="min-w-0 pb-1">
+              <p className="eyebrow">Artist</p>
+              <h1 className="mt-2 font-display text-[40px] font-semibold leading-none text-cream md:text-[68px]">
+                {decoded}
+              </h1>
+            </div>
+          </div>
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               className="btn-primary flex min-h-[50px] items-center gap-2.5 rounded-full px-7 text-sm font-bold disabled:opacity-50"

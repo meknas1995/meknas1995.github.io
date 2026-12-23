@@ -2,6 +2,7 @@ import { Clock, Search as SearchIcon, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlbumCard, ArtistCard, MoodCard } from '../components/cards/CollectionCards'
 import { TrackRow } from '../components/cards/TrackCard'
+import { ArtistAvatar } from '../components/common/ArtistAvatar'
 import { EmptyState, ErrorState, PageShell } from '../components/common/ui'
 import { COLLECTIONS, searchRich } from '../services/api/saavn'
 import { useLibrary } from '../store/library'
@@ -137,8 +138,9 @@ export default function SearchPage() {
               <button
                 key={s}
                 onClick={() => submit(s)}
-                className="min-h-[40px] rounded-full border border-line bg-panel px-4 text-[13px] font-semibold text-silver transition hover:border-cobalt-bright hover:text-cream"
+                className="flex min-h-[44px] items-center gap-2.5 rounded-full border border-line bg-panel py-1.5 pl-1.5 pr-4 text-[13px] font-semibold text-silver transition hover:border-cobalt-bright hover:text-cream"
               >
+                <ArtistAvatar name={s} className="h-8 w-8" />
                 {s}
               </button>
             ))}
