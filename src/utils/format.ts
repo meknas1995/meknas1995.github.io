@@ -20,13 +20,33 @@ export const primaryArtist = (artist: string) => artist.split(',')[0]?.trim() ||
 export const displayArtist = (artist: string, query = '') => {
   const parts = artist.split(',').map((p) => p.trim()).filter(Boolean)
   if (query) {
-    const i = parts.findIndex((p) => p.toLowerCase().includes(query.toLowerCase()))
+    const q = query.toLowerCase()
+    let i = parts.findIndex((p) => p.toLowerCase() === q)
+    if (i < 0) i = parts.findIndex((p) => p.toLowerCase().includes(q))
     if (i > 0) {
       const [hit] = parts.splice(i, 1)
       parts.unshift(hit)
     }
   }
   return parts.slice(0, 2).join(', ')
+}
+
+/** Credit line honouring the artist the track was surfaced for. */
+export const creditLine = (t: Track) => displayArtist(t.artist, t.primaryArtist || '')
+
+/** The artist a track link should open: surfaced-for artist, else first credit. */
+export const leadArtist = (t: Track) => t.primaryArtist || primaryArtist(t.artist)
+
+/**
+ * Prefer full-length tracks in browse rows: short clips (<100s, e.g. 1:10
+ * trending versions) are dropped when enough full tracks remain to fill
+ * the row, otherwise they trail at the end so the row stays filled.
+ */
+export function preferFullLength(tracks: Track[], minCount = 12): Track[] {
+  const full = tracks.filter((t) => !t.duration || t.duration >= 100)
+  if (full.length >= Math.min(minCount, tracks.length)) return full
+  const short = tracks.filter((t) => t.duration > 0 && t.duration < 100)
+  return [...full, ...short]
 }
 
 const SUFFIXES = [
@@ -137,12 +157,14 @@ export function rankTracks(tracks: Track[], query: string): Track[] {
     .sort((x, y) => y.s - x.s || x.i - y.i)
     .map(({ t }) => {
       // Surface the searched artist first in the credit line so the top
-      // results visibly credit them instead of truncating them away.
+      // results visibly credit them instead of truncating them away, and
+      // remember them as primaryArtist so the player keeps that ordering
+      // even after the track leaves the search context.
       const ai = artistMatchIndex(t.artist)
-      if (ai <= 0) return t
+      if (ai < 0) return t
       const parts = t.artist.split(',').map((p) => p.trim()).filter(Boolean)
       const [hit] = parts.splice(ai, 1)
-      return { ...t, artist: [hit, ...parts].join(', ') }
+      return { ...t, artist: [hit, ...parts].join(', '), primaryArtist: hit }
     })
 }
 
@@ -158,7 +180,7 @@ export function deriveAlbums(tracks: Track[]): Album[] {
       map.set(key, {
         key,
         title,
-        artist: primaryArtist(t.artist),
+        artist: t.primaryArtist || primaryArtist(t.artist),
         artwork: t.artwork,
         tracks: [t],
       })
