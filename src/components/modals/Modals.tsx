@@ -183,3 +183,34 @@ export function Toasts() {
     </div>
   )
 }
+
+export function ConfirmModal({
+  open, title, message, confirmLabel = 'Delete', onConfirm, onClose,
+}: {
+  open: boolean
+  title: string
+  message: string
+  confirmLabel?: string
+  onConfirm: () => void
+  onClose: () => void
+}) {
+  return (
+    <Shell open={open} onClose={onClose} title={title}>
+      <p className="text-[14px] leading-relaxed text-fog">{message}</p>
+      <div className="mt-6 flex gap-3">
+        <button
+          onClick={onClose}
+          className="min-h-[50px] flex-1 rounded-full border border-line bg-ink text-sm font-bold text-cream transition hover:border-cobalt-bright"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={() => { onConfirm(); onClose() }}
+          className="min-h-[50px] flex-1 rounded-full bg-[#b3402f] text-sm font-bold text-cream shadow-lg shadow-black/50 transition hover:brightness-110 active:scale-[0.98]"
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </Shell>
+  )
+}
