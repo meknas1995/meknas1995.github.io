@@ -1,0 +1,161 @@
+import type { Track } from '../../types'
+import { dedupe, dedupeTitles, rankTracks } from '../../utils/format'
+
+/**
+ * VIBEIFY API service.
+ * Verified live API (2026-12-23):
+ *   GET https://saavn-extension.work06731.workers.dev/api/search?q=<query>
+ *     -> { tracks: [{ id, title, artist, duration, artworkURL, albumArtworkURL }] }
+ *   GET https://saavn-extension.work06731.workers.dev/api/stream?id=<trackId>
+ *     -> { url, quality: "320kbps" }
+ *   CORS: *  (browser calls from GitHub Pages work)
+ * /api/album, /api/artist, /api/playlist, /api/lyrics, /api/song return 404,
+ * so album/artist/playlist views are derived from search metadata and
+ * lyrics are unavailable (documented limitation — never invented).
+ */
+const BASE = 'https://saavn-extension.work06731.workers.dev'
+
+interface RawTrack {
+  id: string
+  title: string
+  artist: string
+  duration: number
+  artworkURL?: string
+  albumArtworkURL?: string
+}
+
+const cache = new Map<string, { at: number; data: Track[] }>()
+const inflight = new Map<string, Promise<Track[]>>()
+const streamCache = new Map<string, string>()
+const TTL = 5 * 60 * 1000
+
+async function fetchJSON(url: string, signal?: AbortSignal, timeoutMs = 8000): Promise<unknown> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  const onAbort = () => ctrl.abort()
+  signal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    const res = await fetch(url, { signal: ctrl.signal })
+    if (!res.ok) throw new Error(`API ${res.status}`)
+    return await res.json()
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
+  }
+}
+
+const normalize = (raw: RawTrack[]): Track[] =>
+  raw
+    .filter((t) => t && t.id && t.title)
+    .map((t) => ({
+      id: String(t.id),
+      title: t.title,
+      artist: t.artist || 'Unknown artist',
+      duration: Number(t.duration) || 0,
+      artwork: t.artworkURL || t.albumArtworkURL || '',
+    }))
+
+export async function searchTracks(query: string, signal?: AbortSignal): Promise<Track[]> {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const hit = cache.get(q)
+  if (hit && Date.now() - hit.at < TTL) return hit.data
+  const existing = inflight.get(q)
+  if (existing && !signal) return existing
+
+  const run = (async () => {
+    let lastErr: unknown
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const data = (await fetchJSON(
+          `${BASE}/api/search?q=${encodeURIComponent(query)}`,
+          signal,
+        )) as { tracks?: RawTrack[] }
+        const tracks = dedupe(normalize(data.tracks || []))
+        cache.set(q, { at: Date.now(), data: tracks })
+        return tracks
+      } catch (e) {
+        lastErr = e
+        if (signal?.aborted) throw e
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('Search failed')
+  })()
+
+  if (!signal) {
+    inflight.set(q, run)
+    run.finally(() => inflight.delete(q)).catch(() => {})
+  }
+  return run
+}
+
+/** Search, widening with parallel related queries only if results are thin. */
+export async function searchRich(query: string, min = 14, signal?: AbortSignal): Promise<Track[]> {
+  const first = await searchTracks(query, signal)
+  if (first.length >= min) return rankTracks(first, query)
+  const extra = await Promise.allSettled([
+    searchTracks(`best of ${query}`, signal),
+    searchTracks(`${query} songs`, signal),
+    searchTracks(`${query} hits`, signal),
+  ])
+  const merged = dedupe([
+    ...first,
+    ...extra.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),
+  ])
+  return rankTracks(merged, query)
+}
+
+/** Distinct English titles, one best track each (catalog returns covers). */
+export async function englishHits(): Promise<Track[]> {
+  const titles = [
+    'Shape of You', 'Blinding Lights', 'Levitating', 'Believer', 'Perfect',
+    'Senorita Shawn Mendes', 'Stay', 'Peaches', 'Heat Waves', 'As It Was',
+    'Someone You Loved', 'Montero', 'Dance Monkey', 'Faded',
+  ]
+  const results = await Promise.allSettled(titles.map((t) => searchTracks(t)))
+  const picked: Track[] = []
+  results.forEach((r, i) => {
+    if (r.status !== 'fulfilled' || !r.value.length) return
+    const want = titles[i].toLowerCase().replace(' shawn mendes', '')
+    const exact = r.value.find((t) => t.title.toLowerCase().includes(want))
+    picked.push(exact || r.value[0])
+  })
+  return dedupeTitles(picked)
+}
+
+export async function getStreamUrl(id: string, force = false): Promise<string> {
+  if (!force) {
+    const hit = streamCache.get(id)
+    if (hit) return hit
+  }
+  const data = (await fetchJSON(`${BASE}/api/stream?id=${encodeURIComponent(id)}`)) as {
+    url?: string
+    quality?: string
+  }
+  if (!data.url) throw new Error('Stream unavailable for this track')
+  streamCache.set(id, data.url)
+  return data.url
+}
+
+export const COLLECTIONS: Record<string, { title: string; query: string; blurb: string }> = {
+  trending: { title: 'Trending Now', query: 'trending hindi songs', blurb: 'What India is playing right now.' },
+  'new-releases': { title: 'New Releases', query: 'new hindi songs 2026', blurb: 'Fresh from the studio.' },
+  romantic: { title: 'Romantic', query: 'romantic hindi songs', blurb: 'For the heart.' },
+  sad: { title: 'Sad', query: 'sad hindi songs', blurb: 'When words are not enough.' },
+  party: { title: 'Party', query: 'punjabi party songs', blurb: 'Full volume only.' },
+  workout: { title: 'Workout', query: 'workout motivation songs', blurb: 'One more rep.' },
+  chill: { title: 'Chill', query: 'chill lofi hindi', blurb: 'Slow down.' },
+  indie: { title: 'Indie', query: 'indie hindi songs', blurb: 'Independent voices.' },
+  bollywood: { title: 'Bollywood', query: 'bollywood hits', blurb: 'The big screen sound.' },
+  bhojpuri: { title: 'Bhojpuri', query: 'bhojpuri hits songs', blurb: 'Regional fire.' },
+  punjabi: { title: 'Punjabi', query: 'punjabi hits', blurb: 'Punjabi to the world.' },
+  english: { title: 'English', query: 'english hits', blurb: 'Global chart energy.' },
+  instrumental: { title: 'Instrumental', query: 'instrumental music', blurb: 'No words needed.' },
+  happy: { title: 'Happy', query: 'happy upbeat hindi songs', blurb: 'Instant sunshine.' },
+  energetic: { title: 'Energetic', query: 'energetic dance songs', blurb: 'Move.' },
+  relaxed: { title: 'Relaxed', query: 'relaxing hindi songs', blurb: 'Breathe out.' },
+  focus: { title: 'Focus', query: 'focus instrumental study', blurb: 'Deep work, deep sound.' },
+  'late-night': { title: 'Late Night', query: 'late night hindi songs', blurb: 'After midnight.' },
+  nostalgic: { title: 'Nostalgic', query: '90s hindi classics', blurb: 'Old gold.' },
+  arijit: { title: 'Arijit Singh', query: 'arijit singh', blurb: 'The voice of a generation.' },
+}
