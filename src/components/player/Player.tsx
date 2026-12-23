@@ -1,15 +1,20 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  ChevronDown, Heart, ListMusic, Loader2, Maximize2, Moon, Pause, Play,
-  Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Trash2, Volume2, VolumeX, X,
+  ChevronDown, Download, Gauge, Heart, ListMusic, ListPlus, Loader2, Maximize2,
+  Mic2, Moon, Pause, Play, Radio, Repeat, Repeat1, Shuffle, SkipBack,
+  SkipForward, Trash2, Volume2, VolumeX, X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../../services/audio/engine'
+import { downloadTrack } from '../../services/download'
 import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
+import { SPEEDS, useSettings } from '../../store/settings'
 import { useUi } from '../../store/ui'
 import { cleanTitle, creditLine, fmtTime } from '../../utils/format'
+import { Artwork } from '../common/Artwork'
 import { EqBars } from '../common/ui'
+import { LyricsPanel } from './LyricsPanel'
 
 function useFill(value: number, max: number) {
   return { '--fill': `${max > 0 ? Math.min(100, (value / max) * 100) : 0}%` } as React.CSSProperties
@@ -179,7 +184,7 @@ export function PlayerBar() {
             aria-label="Expand player"
           >
             {current.artwork && (
-              <img src={current.artwork} alt="" className="h-12 w-12 flex-none rounded-xl object-cover md:h-14 md:w-14" />
+              <Artwork src={current.artwork} eager className="h-12 w-12 flex-none rounded-xl object-cover md:h-14 md:w-14" />
             )}
             <span className="min-w-0">
               <span className="block truncate text-[14px] font-semibold text-cream">
@@ -279,7 +284,30 @@ export function FullPlayer() {
   const setQueueOpen = usePlayer((s) => s.setQueueOpen)
   const sleepEndsAt = usePlayer((s) => s.sleepEndsAt)
   const setSleepTimer = usePlayer((s) => s.setSleepTimer)
+  const setSpeed = usePlayer((s) => s.setSpeed)
+  const startRadio = usePlayer((s) => s.startRadio)
+  const speed = useSettings((s) => s.speed)
+  const toast = useUi((s) => s.toast)
   const [sleepOpen, setSleepOpen] = useState(false)
+  const [lyricsOpen, setLyricsOpen] = useState(false)
+  const [speedOpen, setSpeedOpen] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+
+  const onDownload = async () => {
+    if (!current || downloading) return
+    setDownloading(true)
+    toast('Downloading…')
+    try {
+      const result = await downloadTrack(current, (pct) => {
+        if (pct != null && pct % 25 === 0 && pct > 0 && pct < 100) toast(`Downloading… ${pct}%`)
+      })
+      toast(result === 'saved' ? 'Downloaded' : 'Opened stream in a new tab')
+    } catch {
+      toast('Download failed. Try again.')
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   return (
     <AnimatePresence>
@@ -345,7 +373,9 @@ export function FullPlayer() {
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
               src={current.artwork}
               alt=""
-              className="mx-auto mt-4 aspect-square w-[min(420px,86vw,40dvh)] flex-none rounded-[28px] object-cover shadow-2xl shadow-black/80 sm:mt-6"
+              className={`mx-auto mt-4 aspect-square flex-none rounded-[28px] object-cover shadow-2xl shadow-black/80 transition-[width,border-radius] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:mt-6 ${
+                lyricsOpen ? 'w-[min(180px,44vw,20dvh)] rounded-[20px]' : 'w-[min(420px,86vw,40dvh)]'
+              }`}
             />
 
             <div className="mt-4 flex items-start justify-between gap-4 sm:mt-7">
@@ -358,7 +388,31 @@ export function FullPlayer() {
               <LikeButton size={23} />
             </div>
 
-            <div className="mt-4 hidden justify-center [@media(min-height:681px)]:flex"><Visualizer /></div>
+            <AnimatePresence initial={false} mode="wait">
+              {lyricsOpen ? (
+                <motion.div
+                  key={`lyrics-${current.id}`}
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 10 }}
+                  transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-2"
+                >
+                  <LyricsPanel track={current} />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="visualizer"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  className="mt-4 hidden justify-center [@media(min-height:681px)]:flex"
+                >
+                  <Visualizer />
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div className="mt-3 sm:mt-2">
               <SeekBar />
@@ -382,7 +436,66 @@ export function FullPlayer() {
                 <ListMusic size={23} />
               </button>
             </div>
-            <p className="mt-6 hidden text-center text-[11px] tracking-[0.3em] text-fog [@media(min-height:681px)]:block">
+            {/* Action row: lyrics / speed / radio / download */}
+            <div className="relative mt-4 flex items-center justify-center gap-1.5 sm:mt-5">
+              <button
+                className={`toggle-btn lg ${lyricsOpen ? '' : ''}`}
+                data-active={lyricsOpen}
+                aria-pressed={lyricsOpen}
+                aria-label="Lyrics"
+                title="Lyrics"
+                onClick={() => setLyricsOpen((v) => !v)}
+              >
+                <Mic2 size={21} strokeWidth={2.1} />
+              </button>
+              <div className="relative">
+                <button
+                  className="toggle-btn lg"
+                  data-active={speed !== 1}
+                  aria-label={`Playback speed ${speed}×`}
+                  aria-expanded={speedOpen}
+                  title="Playback speed"
+                  onClick={() => setSpeedOpen((v) => !v)}
+                >
+                  <Gauge size={21} strokeWidth={2.1} />
+                  {speed !== 1 && <span className="badge-one">{speed}×</span>}
+                </button>
+                {speedOpen && (
+                  <div className="absolute bottom-full left-1/2 z-10 mb-2 flex -translate-x-1/2 gap-1 rounded-2xl border border-line bg-panel2 p-1.5 shadow-2xl">
+                    {SPEEDS.map((rate) => (
+                      <button
+                        key={rate}
+                        onClick={() => { setSpeed(rate); setSpeedOpen(false) }}
+                        aria-pressed={speed === rate}
+                        className={`min-h-[44px] min-w-[48px] rounded-xl px-2 text-[13px] font-bold transition active:scale-95 ${
+                          speed === rate ? 'bg-cobalt text-cream' : 'text-fog hover:bg-white/[0.06] hover:text-cream'
+                        }`}
+                      >
+                        {rate}×
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button
+                className="toggle-btn lg"
+                aria-label="Start radio from this song"
+                title="Start radio"
+                onClick={() => void startRadio(current)}
+              >
+                <Radio size={21} strokeWidth={2.1} />
+              </button>
+              <button
+                className="toggle-btn lg"
+                aria-label="Download this song"
+                title="Download"
+                disabled={downloading}
+                onClick={() => void onDownload()}
+              >
+                {downloading ? <Loader2 size={21} className="animate-spin" /> : <Download size={21} strokeWidth={2.1} />}
+              </button>
+            </div>
+            <p className="mt-4 hidden text-center text-[11px] tracking-[0.3em] text-fog [@media(min-height:681px)]:block">
               VIBEIFY · 320 KBPS
             </p>
           </div>
@@ -400,6 +513,8 @@ export function QueueDrawer() {
   const jumpTo = usePlayer((s) => s.jumpTo)
   const removeFromQueue = usePlayer((s) => s.removeFromQueue)
   const reorderQueue = usePlayer((s) => s.reorderQueue)
+  const clearQueue = usePlayer((s) => s.clearQueue)
+  const saveQueueAsPlaylist = usePlayer((s) => s.saveQueueAsPlaylist)
   const dragFrom = useRef<number | null>(null)
 
   const renderRow = (t: (typeof queue)[number], i: number) => (
@@ -419,7 +534,7 @@ export function QueueDrawer() {
       }`}
     >
       <button onClick={() => void jumpTo(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        {t.artwork && <img src={t.artwork} alt="" loading="lazy" className="h-11 w-11 flex-none rounded-lg object-cover" />}
+        {t.artwork && <Artwork src={t.artwork} className="h-11 w-11 flex-none rounded-lg object-cover" />}
         <span className="min-w-0">
           <span className={`block truncate text-[13px] font-semibold ${i === index ? 'text-cobalt-bright' : 'text-cream'}`}>
             {cleanTitle(t.title)}
@@ -469,6 +584,22 @@ export function QueueDrawer() {
                 <X size={20} />
               </button>
             </div>
+            {queue.length > 0 && (
+              <div className="flex gap-2 px-5 pb-3">
+                <button
+                  onClick={saveQueueAsPlaylist}
+                  className="btn-cobalt flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-bold"
+                >
+                  <ListPlus size={16} /> Save as playlist
+                </button>
+                <button
+                  onClick={clearQueue}
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border border-line bg-ink px-4 text-[13px] font-bold text-cream transition hover:border-[#b3402f] active:scale-[0.97]"
+                >
+                  <Trash2 size={16} /> Clear queue
+                </button>
+              </div>
+            )}
             <div className="flex-1 overflow-y-auto px-3 pb-6">
               {!queue.length && <p className="px-2 py-8 text-center text-sm text-fog">Queue is empty. Play something.</p>}
               {queue.length > 0 && index >= 0 && (
