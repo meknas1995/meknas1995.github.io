@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Download, Gauge, Radio, Timer, Trash2, X } from 'lucide-react'
+import { Download, Gauge, Mic2, Radio, Timer, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { usePwa } from '../../services/pwa'
-import { SPEEDS, useSettings } from '../../store/settings'
+import { LYRICS_FLASH_STYLES, SPEEDS, useSettings } from '../../store/settings'
+import { FlashPreview } from '../player/lyricsFlash'
 import { useStats } from '../../store/stats'
 import { useUi } from '../../store/ui'
 import { ConfirmModal } from './Modals'
@@ -187,6 +188,57 @@ export function SettingsModal() {
                         {rate}×
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-line bg-ink/60 px-4 py-4">
+                  <div className="flex items-center gap-4">
+                    <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-cobalt/[0.18] text-cobalt-bright">
+                      <Mic2 size={19} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold text-cream">Lyrics animation</span>
+                      <span className="block text-[12px] leading-relaxed text-fog">
+                        How each word flashes while the song plays. Tap to apply.
+                      </span>
+                    </span>
+                  </div>
+                  <div
+                    className="mt-4 grid grid-cols-2 gap-2"
+                    role="radiogroup"
+                    aria-label="Lyrics animation style"
+                  >
+                    {LYRICS_FLASH_STYLES.map((s) => {
+                      const selected = settings.lyricsFlashStyle === s.id
+                      return (
+                        <button
+                          key={s.id}
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            settings.setLyricsFlashStyle(s.id)
+                            toast(`Lyrics animation: ${s.label}`)
+                          }}
+                          className={`rounded-2xl p-2.5 text-left transition active:scale-95 ${
+                            selected
+                              ? 'bg-cobalt/[0.16] shadow-lg shadow-cobalt/30 ring-2 ring-cobalt-bright'
+                              : 'border border-line bg-panel hover:border-cobalt/50'
+                          }`}
+                        >
+                          <span className="grid h-12 place-items-center overflow-hidden rounded-xl bg-ink px-2">
+                            <FlashPreview style={s.id} />
+                          </span>
+                          <span
+                            className={`mt-2 block text-[13px] font-bold ${
+                              selected ? 'text-cream' : 'text-cream/85'
+                            }`}
+                          >
+                            {s.label}
+                          </span>
+                          <span className="block text-[11px] leading-snug text-fog">{s.hint}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
