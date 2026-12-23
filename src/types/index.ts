@@ -4,6 +4,9 @@ export interface Track {
   artist: string
   duration: number
   artwork: string
+  /** Artist this track was surfaced for (search ranking / artist page).
+   *  Kept so credit lines show them first instead of truncating them away. */
+  primaryArtist?: string
 }
 
 export interface Album {
