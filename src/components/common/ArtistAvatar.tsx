@@ -49,7 +49,7 @@ export function ArtistAvatar({ name, className = '', imgClassName = '' }: Artist
           draggable={false}
           onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+          className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-500 ${
             showPhoto ? 'opacity-100' : 'opacity-0'
           } ${imgClassName}`}
         />
