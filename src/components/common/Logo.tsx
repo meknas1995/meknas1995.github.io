@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="flex-none">
-      <rect width="64" height="64" rx="14" fill="#20211F" stroke="#30312E" />
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="flex-none overflow-visible">
+      <rect x="1" y="1" width="62" height="62" rx="14" fill="#20211F" stroke="#30312E" />
       <path d="M14 14 L29 50 Q32 55 35 50 L50 14 L41 14 L32 36 L23 14 Z" fill="#3454A1" />
       <rect x="10" y="26" width="3.5" height="12" rx="1.75" fill="#F2F0E9" />
       <rect x="50.5" y="26" width="3.5" height="12" rx="1.75" fill="#F2F0E9" />
