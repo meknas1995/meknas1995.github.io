@@ -198,6 +198,37 @@ input[type="range"]::-moz-range-thumb {
   mask-image: linear-gradient(to right, black 92%, transparent);
 }
 
+/* --- Smoothness layer --- */
+/* Artwork fades in on load instead of popping. */
+.artwork-fade { opacity: 0; transition: opacity 0.55s ease; }
+.artwork-fade.is-loaded { opacity: 1; }
+
+/* Every button gets a subtle press micro-animation. */
+button { transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1); }
+button:active:not(:disabled) { transform: scale(0.97); }
+button:disabled { cursor: not-allowed; }
+
+/* Staggered entrance for rows/grids (first 12 children). */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.stagger > * { animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 0.04s; }
+.stagger > *:nth-child(3) { animation-delay: 0.08s; }
+.stagger > *:nth-child(4) { animation-delay: 0.12s; }
+.stagger > *:nth-child(5) { animation-delay: 0.16s; }
+.stagger > *:nth-child(6) { animation-delay: 0.2s; }
+.stagger > *:nth-child(7) { animation-delay: 0.24s; }
+.stagger > *:nth-child(8) { animation-delay: 0.28s; }
+.stagger > *:nth-child(n+9) { animation-delay: 0.32s; }
+
+/* Richer skeleton shimmer. */
+.skeleton::after {
+  background: linear-gradient(100deg, transparent 20%, rgba(143,176,236,0.1) 45%, rgba(242,240,233,0.08) 55%, transparent 80%);
+  animation-duration: 1.4s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
