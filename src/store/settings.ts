@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { safeJSONStorage } from '../utils/storage'
 
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const
 
@@ -25,6 +26,6 @@ export const useSettings = create<SettingsState>()(
       setCrossfadeSec: (v) => set({ crossfadeSec: Math.min(8, Math.max(0, v)) }),
       setSpeed: (v) => set({ speed: v }),
     }),
-    { name: 'vibeify-settings' },
+    { name: 'vibeify-settings', storage: safeJSONStorage() },
   ),
 )

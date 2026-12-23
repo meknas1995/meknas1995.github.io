@@ -9,7 +9,8 @@ import { useStats } from './stats'
 import { useUi } from './ui'
 import { radioFromArtist, radioFromTrack, similarTracks } from '../services/radio'
 import { prefetchLyrics } from '../services/lyrics'
-import { cleanTitle, creditLine, leadArtist } from '../utils/format'
+import { cleanTitle, creditLine, hiResArtwork, leadArtist } from '../utils/format'
+import { safeJSONStorage } from '../utils/storage'
 
 interface PlayerState {
   queue: Track[]
@@ -102,11 +103,13 @@ function waitForMetadata(): Promise<void> {
   })
 }
 
-async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<void> {
+let failureStreak = 0
+async function loadAndPlay(track: Track, retried: boolean | number = false, startAt = 0): Promise<void> {
+  const attempt = retried === true ? 1 : retried === false ? 0 : retried
   const seq = ++loadSeq
   const crossfade = useSettings.getState().crossfadeSec
   // Fade the outgoing track down before switching (not on resume/retry).
-  if (crossfade > 0 && !retried && startAt === 0 && engine.audio.src && !engine.audio.paused) {
+  if (crossfade > 0 && attempt === 0 && startAt === 0 && engine.audio.src && !engine.audio.paused) {
     await rampVolume(0, crossfade * 450)
     if (seq !== loadSeq) return
   } else {
@@ -128,11 +131,11 @@ async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<
   const { queue, index } = usePlayer.getState()
   if (queue[index]?.id === track.id) prefetchLyrics(queue[index + 1])
   try {
-    const url = await getStreamUrl(track.id, retried)
+    const url = await getStreamUrl(track.id, attempt > 0)
     if (seq !== loadSeq) return
     engine.load(url)
     engine.setRate(useSettings.getState().speed)
-    engine.setVolume(crossfade > 0 && !retried ? 0 : usePlayer.getState().volume)
+    engine.setVolume(crossfade > 0 && attempt === 0 ? 0 : usePlayer.getState().volume)
     engine.setMuted(usePlayer.getState().muted)
     if (startAt > 0) {
       await waitForMetadata()
@@ -142,8 +145,9 @@ async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<
     await engine.play()
     if (seq !== loadSeq) return
     loadInFlight = false
+    failureStreak = 0
     usePlayer.setState({ playing: true, buffering: false, progress: engine.audio.currentTime })
-    if (crossfade > 0 && !retried) {
+    if (crossfade > 0 && attempt === 0) {
       void rampVolume(usePlayer.getState().volume, crossfade * 450)
     }
     useLibrary.getState().pushRecent(track)
@@ -152,9 +156,27 @@ async function loadAndPlay(track: Track, retried = false, startAt = 0): Promise<
   } catch {
     if (seq !== loadSeq) return
     loadInFlight = false
-    if (!retried) return loadAndPlay(track, true, startAt) // expired stream: refetch once
+    // Expired/broken stream: refetch a fresh URL up to twice with a
+    // short backoff before giving up on this track.
+    if (attempt < 2) {
+      await new Promise((r) => setTimeout(r, 500 * (attempt + 1)))
+      if (seq !== loadSeq) return
+      return loadAndPlay(track, attempt + 1, startAt)
+    }
     usePlayer.setState({ playing: false, buffering: false })
-    useUi.getState().toast('Could not play this track. Try another.')
+    failureStreak += 1
+    const { queue, index } = usePlayer.getState()
+    if (failureStreak < 3 && queue.length > 1 && index + 1 < queue.length) {
+      useUi.getState().toast('Track unavailable — skipping to next')
+      void usePlayer.getState().next()
+    } else {
+      failureStreak = 0
+      useUi.getState().toast(
+        navigator.onLine === false
+          ? 'You are offline. Check your connection.'
+          : 'Could not play this track. Try another.',
+      )
+    }
   }
 }
 
@@ -164,7 +186,7 @@ function updateMediaSession(track: Track) {
     title: track.title,
     artist: creditLine(track),
     album: 'VIBEIFY',
-    artwork: track.artwork ? [{ src: track.artwork, sizes: '500x500', type: 'image/jpeg' }] : [],
+    artwork: track.artwork ? [{ src: hiResArtwork(track.artwork) || track.artwork, sizes: '500x500', type: 'image/jpeg' }] : [],
   })
   const s = usePlayer.getState()
   navigator.mediaSession.setActionHandler('play', () => void s.toggle())
@@ -442,6 +464,7 @@ export const usePlayer = create<PlayerState>()(
     }),
     {
       name: 'vibeify-player',
+      storage: safeJSONStorage(),
       partialize: (s) => ({
         volume: s.volume,
         shuffle: s.shuffle,
@@ -504,26 +527,51 @@ engine.audio.addEventListener('timeupdate', () => {
   }
 })
 // Smooth progress via rAF (timeupdate alone ticks too coarsely).
+// The loop only runs while playing — no perpetual rAF when paused.
+let progressRaf = 0
 function progressLoop() {
   const { playing, progress } = usePlayer.getState()
-  if (playing && !loadInFlight && engine.audio.src) {
+  if (!playing) {
+    progressRaf = 0
+    return
+  }
+  if (!loadInFlight && engine.audio.src) {
     const t = engine.audio.currentTime
     if (Math.abs(t - progress) > 0.04) usePlayer.setState({ progress: t })
   }
-  requestAnimationFrame(progressLoop)
+  progressRaf = requestAnimationFrame(progressLoop)
 }
-requestAnimationFrame(progressLoop)
+usePlayer.subscribe((s, prev) => {
+  if (s.playing && !prev.playing && !progressRaf) progressRaf = requestAnimationFrame(progressLoop)
+})
 // Apply persisted speed now and whenever it changes in settings.
 engine.setRate(useSettings.getState().speed)
 useSettings.subscribe((s, prev) => {
   if (s.speed !== prev.speed) engine.setRate(s.speed)
 })
 engine.audio.addEventListener('loadedmetadata', () => {
-  if (Number.isFinite(engine.audio.duration)) {
-    usePlayer.setState({ duration: engine.audio.duration })
-  }
+  const d = engine.audio.duration
+  if (!Number.isFinite(d) || d <= 0) return
+  // Real stream duration wins over catalog metadata, and is written
+  // back onto current + queue so list and player never disagree.
+  const { current, queue, index } = usePlayer.getState()
+  const rounded = Math.round(d)
+  usePlayer.setState({
+    duration: d,
+    current: current ? { ...current, duration: rounded } : current,
+    queue:
+      current && queue[index]?.id === current.id
+        ? queue.map((q, i) => (i === index ? { ...q, duration: rounded } : q))
+        : queue,
+  })
 })
 engine.audio.addEventListener('waiting', () => usePlayer.setState({ buffering: true }))
+engine.audio.addEventListener('stalled', () => {
+  if (usePlayer.getState().playing) usePlayer.setState({ buffering: true })
+})
+engine.audio.addEventListener('canplay', () => {
+  if (usePlayer.getState().playing) usePlayer.setState({ buffering: false })
+})
 engine.audio.addEventListener('playing', () =>
   usePlayer.setState({ buffering: false, playing: true }),
 )

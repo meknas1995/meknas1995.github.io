@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Album, Playlist, Track } from '../types'
 import { normTitle, uid } from '../utils/format'
+import { safeJSONStorage } from '../utils/storage'
 
 export const sameSong = (a: Track, b: Track) =>
   a.id === b.id ||
@@ -137,6 +138,6 @@ export const useLibrary = create<LibraryState>()(
       },
       clearSearchHistory: () => set({ searchHistory: [] }),
     }),
-    { name: 'vibeify-library' },
+    { name: 'vibeify-library', storage: safeJSONStorage() },
   ),
 )

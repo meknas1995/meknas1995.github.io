@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Track } from '../types'
 import { cleanTitle, leadArtist } from '../utils/format'
+import { safeJSONStorage } from '../utils/storage'
 
 export interface TrackStat {
   id: string
@@ -96,7 +97,7 @@ export const useStats = create<StatsState>()(
       },
       reset: () => set({ totalPlays: 0, totalSeconds: 0, byTrack: {}, byArtist: {} }),
     }),
-    { name: 'vibeify-stats' },
+    { name: 'vibeify-stats', storage: safeJSONStorage() },
   ),
 )
 
