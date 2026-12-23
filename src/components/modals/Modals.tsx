@@ -73,7 +73,7 @@ export function PlaylistPicker() {
           >
             <span className="grid h-11 w-11 flex-none place-items-center overflow-hidden rounded-lg bg-ink text-fog">
               {p.tracks[0]?.artwork ? (
-                <img src={p.tracks[0].artwork} alt="" className="h-full w-full object-cover" />
+                <img src={p.tracks[0].artwork} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
               ) : (
                 <ListMusic size={19} />
               )}
