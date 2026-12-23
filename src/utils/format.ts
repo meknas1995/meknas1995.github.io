@@ -175,7 +175,7 @@ export function deriveArtists(tracks: Track[]): Artist[] {
       if (existing) {
         if (!existing.tracks.some((x) => x.id === t.id)) existing.tracks.push(t)
       } else {
-        map.set(name.toLowerCase(), { name, artwork: t.artwork, tracks: [t] })
+        map.set(name.toLowerCase(), { name, tracks: [t] })
       }
     }
   }
