@@ -17,6 +17,7 @@
 html, body, #root { height: 100%; }
 
 body {
+  overflow-x: hidden;
   background: #171817;
   color: #f2f0e9;
   font-family: var(--font-sans);
@@ -76,6 +77,8 @@ body {
 .btn-cobalt:active { transform: scale(0.97); }
 
 .icon-btn {
+  min-width: 40px;
+  min-height: 40px;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -237,3 +240,6 @@ button:disabled { cursor: not-allowed; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Media never forces horizontal overflow on small screens. */
+img, canvas, video { max-width: 100%; }
