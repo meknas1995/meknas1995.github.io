@@ -8,7 +8,7 @@ import { engine } from '../../services/audio/engine'
 import { useLibrary } from '../../store/library'
 import { usePlayer } from '../../store/player'
 import { useUi } from '../../store/ui'
-import { cleanTitle, displayArtist, fmtTime } from '../../utils/format'
+import { cleanTitle, creditLine, fmtTime } from '../../utils/format'
 import { EqBars } from '../common/ui'
 
 function useFill(value: number, max: number) {
@@ -79,7 +79,10 @@ function SeekBar({ compact = false }: { compact?: boolean }) {
   const progress = usePlayer((s) => s.progress)
   const duration = usePlayer((s) => s.duration)
   const seek = usePlayer((s) => s.seek)
+  const currentId = usePlayer((s) => s.current?.id)
   const [drag, setDrag] = useState<number | null>(null)
+  // A drag value from the previous track must never paint onto the next.
+  useEffect(() => setDrag(null), [currentId])
   const value = drag ?? progress
   return (
     <div className="flex w-full items-center gap-2.5">
@@ -168,7 +171,7 @@ export function PlayerBar() {
   return (
     <div className="fixed inset-x-0 bottom-[68px] z-50 px-2 md:bottom-0 md:px-0">
       <div className="relative overflow-hidden rounded-2xl border border-line bg-panel/95 shadow-2xl shadow-black/70 backdrop-blur-xl md:rounded-none md:border-x-0 md:border-b-0">
-        <div className="absolute left-0 top-0 h-[3px] bg-cobalt-bright transition-[width] duration-300 md:hidden" style={{ width: `${pct}%` }} />
+        <div className="absolute left-0 top-0 h-[3px] bg-cobalt-bright md:hidden" style={{ width: `${pct}%` }} />
         <div className="mx-auto flex max-w-[1600px] items-center gap-2 px-3 py-2.5 md:gap-4 md:px-5 md:py-3">
           <button
             className="flex min-w-0 flex-1 items-center gap-3 text-left md:max-w-[320px]"
@@ -182,7 +185,7 @@ export function PlayerBar() {
               <span className="block truncate text-[14px] font-semibold text-cream">
                 {cleanTitle(current.title)}
               </span>
-              <span className="block truncate text-[12px] text-fog">{displayArtist(current.artist)}</span>
+              <span className="block truncate text-[12px] text-fog">{creditLine(current)}</span>
             </span>
             {playing && <span className="hidden sm:block"><EqBars /></span>}
           </button>
@@ -295,11 +298,11 @@ export function FullPlayer() {
             <img
               src={current.artwork}
               alt=""
-              className="pointer-events-none fixed inset-0 h-full w-full scale-125 object-cover opacity-30 blur-3xl"
+              className="pointer-events-none fixed inset-0 h-full w-full scale-110 object-cover opacity-25 blur-2xl [transform:translateZ(0)]"
             />
           )}
           <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-ink/40 via-ink/70 to-ink" />
-          <div className="relative mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-6 pt-4 sm:pb-10 sm:pt-5">
+          <div className="relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-6 pt-4 sm:pb-10 sm:pt-5">
             <div className="flex items-center justify-between">
               <button className="icon-btn h-11 w-11" onClick={() => setExpanded(false)} aria-label="Close player">
                 <ChevronDown size={24} />
@@ -350,7 +353,7 @@ export function FullPlayer() {
                 <h2 className="line-clamp-2 font-display text-[24px] font-semibold leading-tight text-cream sm:text-[30px]">
                   {cleanTitle(current.title)}
                 </h2>
-                <p className="mt-1 truncate text-[15px] text-silver">{displayArtist(current.artist)}</p>
+                <p className="mt-1 truncate text-[15px] text-silver">{creditLine(current)}</p>
               </div>
               <LikeButton size={23} />
             </div>
@@ -399,6 +402,41 @@ export function QueueDrawer() {
   const reorderQueue = usePlayer((s) => s.reorderQueue)
   const dragFrom = useRef<number | null>(null)
 
+  const renderRow = (t: (typeof queue)[number], i: number) => (
+    <div
+      key={`${t.id}-${i}`}
+      draggable
+      onDragStart={() => { dragFrom.current = i }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={() => {
+        if (dragFrom.current != null && dragFrom.current !== i) {
+          reorderQueue(dragFrom.current, i)
+        }
+        dragFrom.current = null
+      }}
+      className={`flex cursor-grab items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.04] active:cursor-grabbing ${
+        i === index ? 'bg-cobalt/[0.16]' : ''
+      }`}
+    >
+      <button onClick={() => void jumpTo(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        {t.artwork && <img src={t.artwork} alt="" loading="lazy" className="h-11 w-11 flex-none rounded-lg object-cover" />}
+        <span className="min-w-0">
+          <span className={`block truncate text-[13px] font-semibold ${i === index ? 'text-cobalt-bright' : 'text-cream'}`}>
+            {cleanTitle(t.title)}
+          </span>
+          <span className="block truncate text-[12px] text-fog">{creditLine(t)}</span>
+        </span>
+        {i === index && <EqBars />}
+      </button>
+      <span className="text-[12px] tabular-nums text-fog">{fmtTime(t.duration)}</span>
+      {i !== index && (
+        <button className="icon-btn h-10 w-10" onClick={() => removeFromQueue(i)} aria-label="Remove from queue">
+          <Trash2 size={16} />
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <AnimatePresence>
       {open && (
@@ -407,7 +445,7 @@ export function QueueDrawer() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[85] bg-black/60 backdrop-blur-sm"
+            className="fixed inset-x-0 top-0 bottom-[144px] z-[85] bg-black/55 md:bottom-[104px]"
             onClick={() => setOpen(false)}
           />
           <motion.aside
@@ -415,13 +453,17 @@ export function QueueDrawer() {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 32, stiffness: 300 }}
-            className="fixed bottom-0 right-0 top-0 z-[86] flex w-full max-w-sm flex-col border-l border-line bg-panel"
+            className="fixed bottom-[144px] right-0 top-0 z-[86] flex w-full max-w-sm flex-col border-b border-l border-line bg-panel shadow-2xl shadow-black/60 md:bottom-[104px] md:rounded-bl-[28px]"
             aria-label="Queue"
           >
             <div className="flex items-center justify-between px-5 py-4">
               <div>
                 <p className="eyebrow">Up Next</p>
                 <h3 className="font-display text-[22px] font-semibold text-cream">Queue</h3>
+                <p className="mt-0.5 text-[12px] text-fog">
+                  {Math.max(0, queue.length - index - 1)}{' '}
+                  {queue.length - index - 1 === 1 ? 'song' : 'songs'} up next
+                </p>
               </div>
               <button className="icon-btn h-11 w-11" onClick={() => setOpen(false)} aria-label="Close queue">
                 <X size={20} />
@@ -429,40 +471,30 @@ export function QueueDrawer() {
             </div>
             <div className="flex-1 overflow-y-auto px-3 pb-6">
               {!queue.length && <p className="px-2 py-8 text-center text-sm text-fog">Queue is empty. Play something.</p>}
-              {queue.map((t, i) => (
-                <div
-                  key={`${t.id}-${i}`}
-                  draggable
-                  onDragStart={() => { dragFrom.current = i }}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => {
-                    if (dragFrom.current != null && dragFrom.current !== i) {
-                      reorderQueue(dragFrom.current, i)
-                    }
-                    dragFrom.current = null
-                  }}
-                  className={`flex cursor-grab items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-white/[0.04] active:cursor-grabbing ${
-                    i === index ? 'bg-cobalt/[0.16]' : ''
-                  }`}
-                >
-                  <button onClick={() => void jumpTo(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                    {t.artwork && <img src={t.artwork} alt="" loading="lazy" className="h-11 w-11 flex-none rounded-lg object-cover" />}
-                    <span className="min-w-0">
-                      <span className={`block truncate text-[13px] font-semibold ${i === index ? 'text-cobalt-bright' : 'text-cream'}`}>
-                        {cleanTitle(t.title)}
-                      </span>
-                      <span className="block truncate text-[12px] text-fog">{displayArtist(t.artist)}</span>
-                    </span>
-                    {i === index && <EqBars />}
-                  </button>
-                  <span className="text-[12px] tabular-nums text-fog">{fmtTime(t.duration)}</span>
-                  {i !== index && (
-                    <button className="icon-btn h-10 w-10" onClick={() => removeFromQueue(i)} aria-label="Remove from queue">
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </div>
-              ))}
+              {queue.length > 0 && index >= 0 && (
+                <>
+                  <p className="px-2 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-fog">Now playing</p>
+                  {renderRow(queue[index], index)}
+                </>
+              )}
+              {index + 1 < queue.length && (
+                <>
+                  <p className="px-2 pb-1 pt-4 text-[11px] font-bold uppercase tracking-[0.18em] text-fog">
+                    Up next · {queue.length - index - 1}
+                  </p>
+                  {queue.slice(index + 1).map((t, k) => renderRow(t, index + 1 + k))}
+                </>
+              )}
+              {index > 0 && (
+                <>
+                  <p className="px-2 pb-1 pt-4 text-[11px] font-bold uppercase tracking-[0.18em] text-fog/70">
+                    Previously played
+                  </p>
+                  <div className="opacity-45">
+                    {queue.slice(0, index).map((t, i) => renderRow(t, i))}
+                  </div>
+                </>
+              )}
             </div>
           </motion.aside>
         </>
