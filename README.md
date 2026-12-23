@@ -10,7 +10,9 @@ library, mood discovery and a full-screen listening experience.
 ## Live
 
 Deployed with GitHub Pages + GitHub Actions:
-`https://<github-username>.github.io/vibeify-music/`
+`https://vibeify.github.io/`
+
+Repository: `https://github.com/vibeify/vibeify.github.io`
 
 Every push to `main` triggers `.github/workflows/deploy.yml`
 (checkout → setup-node → `npm ci` → build → upload-pages-artifact →
@@ -81,7 +83,7 @@ VIBEIFY uses Firebase project **vibeify-musix** for optional accounts:
 1. **Authentication → Sign-in method:** enable **Google** (for
    "Continue with Google") and **Email/Password**.
 2. **Authentication → Settings → Authorized domains:** add your GitHub
-   Pages domain (`<github-username>.github.io`) if it is not listed.
+   Pages domain (`vibeify.github.io`) if it is not listed.
 3. **Realtime Database → Rules:** allow each user only their own node:
 
    ```json
@@ -114,7 +116,8 @@ npm run build   # tsc + vite build -> dist/
 npm run preview
 ```
 
-Vite `base` is `/vibeify-music/` for GitHub Pages.
+Vite `base` is `/` — the site is served from the root of
+`vibeify.github.io` (user-site repo `vibeify/vibeify.github.io`).
 
 ## Brand
 

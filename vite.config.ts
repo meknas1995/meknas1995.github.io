@@ -3,6 +3,6 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: '/vibeify-music/',
+  base: '/',
   plugins: [react(), tailwindcss()],
 })
